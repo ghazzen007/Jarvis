@@ -1,0 +1,23 @@
+{
+  "name": "ashen-knight-demo",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Ashen Knight: a pixel-art boss-fight demo built with Three.js.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "atlas": "python3 tools/build_atlas.py"
+  },
+  "dependencies": {
+    "@fontsource/pixelify-sans": "^5.3.1",
+    "@fontsource/silkscreen": "^5.3.1",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.180.0",
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  }
+}

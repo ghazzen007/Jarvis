@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="theme-color" content="#06070f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Ashen Knight vs Scarface</title>
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+
+  <div id="hud">
+    <div id="p-side">
+      <canvas id="portrait"></canvas>
+      <div class="col">
+        <div class="name">ASHEN KNIGHT</div>
+        <div id="p-bar" class="bar"><i id="p-chip" class="chip"></i><i id="p-fill" class="fill"></i></div>
+      </div>
+    </div>
+    <div id="b-side">
+      <div class="name">SCARFACE <span>· King of Embers</span></div>
+      <div id="b-bar" class="bar"><i id="b-chip" class="chip"></i><i id="b-fill" class="fill"></i><em></em></div>
+    </div>
+    <button id="btn-pause" class="ico" aria-label="Pause">❚❚</button>
+    <div id="combo"><b id="combo-n">0</b><span>HITS</span></div>
+    <div id="banner"></div>
+  </div>
+
+  <div id="touch">
+    <div class="pad">
+      <button id="btn-left" class="t dir" aria-label="Left">◀</button>
+      <button id="btn-right" class="t dir" aria-label="Right">▶</button>
+    </div>
+    <div class="acts">
+      <button id="btn-dash" class="t s1">DASH</button>
+      <button id="btn-special" class="t s2">KICK</button>
+      <button id="btn-jump" class="t s3">JUMP</button>
+      <button id="btn-attack" class="t s4">HIT</button>
+    </div>
+  </div>
+
+  <div id="title" class="screen show">
+    <div class="logo"><small>an ember-born duel</small><h1>ASHEN KNIGHT</h1><h2>vs <b>SCARFACE</b></h2></div>
+    <button id="btn-start" class="big">TAP TO FIGHT</button>
+    <div class="keys">
+      <p class="kb">← → move · <b>J</b> hit (×3 combo) · <b>K</b>/<b>Space</b> jump · <b>L</b> kick barrage · <b>Shift</b> dash · <b>P</b> pause</p>
+      <p class="tc">Hit ×3 for a combo · Jump + Hit = air kick · Dash through attacks · Rotate your phone</p>
+    </div>
+    <div id="loading">loading…</div>
+  </div>
+
+  <div id="pause" class="screen">
+    <h1>PAUSED</h1>
+    <button id="btn-resume" class="big">RESUME</button>
+    <button id="btn-mute" class="small">SOUND: ON</button>
+    <button id="btn-quit" class="small">RESTART FIGHT</button>
+  </div>
+
+  <div id="end" class="screen">
+    <h1 id="end-title">VICTORY</h1>
+    <p id="end-sub"></p>
+    <div id="end-stats"></div>
+    <button id="btn-again" class="big">FIGHT AGAIN</button>
+  </div>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
