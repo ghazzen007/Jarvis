@@ -18,7 +18,7 @@ export class DomHud implements Hud {
 
   constructor(heroImg: HTMLImageElement) {
     // portrait cropped from the idle frame's head so it is always the real sprite
-    const f = HERO_FRAMES.idle[0], c = $('portrait') as HTMLCanvasElement, x = c.getContext('2d')!;
+    const f = HERO_FRAMES.idle2[0], c = $('portrait') as HTMLCanvasElement, x = c.getContext('2d')!;
     c.width = 34; c.height = 34; x.imageSmoothingEnabled = false;
     x.drawImage(heroImg, f.x + f.ax - 17, f.y + 2, 34, 34, 0, 0, 34, 34);
     $('btn-again').addEventListener('click', () => this.onRestart());

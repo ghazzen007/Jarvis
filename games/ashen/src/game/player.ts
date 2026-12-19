@@ -56,9 +56,15 @@ export class Player {
     const hit = c.hits?.[this.fi];
     if (hit && !this.hitDone.has(this.fi)) {
       this.hitDone.add(this.fi);
-      const f = this.frame, front = Math.max(30, f.w - f.ax + 3);
-      const y0 = GROUND + this.z + f.h * (hit.tag === 'kick' ? 0.25 : 0.4), y1 = GROUND + this.z + f.h;
-      const box = this.face > 0 ? { x0: this.x - 4, x1: this.x + front, y0, y1 } : { x0: this.x - front, x1: this.x + 4, y0, y1 };
+      // priority: hand-placed box > slash trail drawn in the frame > the body's reach
+      const f = this.frame, g = GROUND + this.z;
+      const r = hit.box ?? f.hb;
+      let box: Box;
+      if (r) box = this.face > 0 ? { x0: this.x + r[0], x1: this.x + r[1], y0: g + r[2], y1: g + r[3] } : { x0: this.x - r[1], x1: this.x - r[0], y0: g + r[2], y1: g + r[3] };
+      else {
+        const front = Math.max(30, f.w - f.ax + 3), y0 = g + (f.gy ?? 0) + f.h * (hit.tag === 'kick' ? 0.25 : 0.4), y1 = g + (f.gy ?? 0) + f.h;
+        box = this.face > 0 ? { x0: this.x - 4, x1: this.x + front, y0, y1 } : { x0: this.x - front, x1: this.x + 4, y0, y1 };
+      }
       ev.attackHit(this, hit, box);
     }
   }
@@ -68,10 +74,14 @@ export class Player {
   private startAttack(name: string, bossX: number, dir: number, ev: PlayerEvents) {
     this.faceToward(bossX, dir); this.setState('attack', name); this.enterFrame(ev);
   }
+  /** SKILL: standing = Ember Blade, holding a direction = Rising Fang (dash-in). */
+  private startSpecial(bossX: number, d: number, ev: PlayerEvents) {
+    this.specialCd = P.specialCooldown; this.startAttack(d !== 0 ? 'risingFang' : 'emberBlade', bossX, d, ev);
+  }
   private startJump() { this.setState('squat', 'squat'); }
   private startDash(dir: number, ev: PlayerEvents) {
     this.dashDir = dir !== 0 ? dir : -this.face;
-    this.setState('dash', 'dash'); this.dashCd = P.dashCooldown; sfx.dash();
+    this.setState('dash', this.dashDir === this.face ? 'dash' : 'backDash'); this.dashCd = P.dashCooldown; sfx.dash();
     if (this.z <= 0) ev.dust(this.x, GROUND, 6, -this.dashDir);
   }
 
@@ -86,8 +96,12 @@ export class Player {
     if (free) {
       if (inp.consume('jump', B)) { this.startJump(); }
       else if (this.dashCd <= 0 && inp.consume('dash', B)) { this.startDash(d, ev); }
-      else if (this.specialCd <= 0 && inp.consume('special', B)) { this.specialCd = P.specialCooldown; this.startAttack('barrage', bossX, d, ev); }
-      else if (inp.consume('attack', B)) { this.combo = 0; this.startAttack(COMBO[0], bossX, d, ev); }
+      else if (this.specialCd <= 0 && inp.consume('special', B)) { this.startSpecial(bossX, d, ev); }
+      else if (inp.consume('attack', B)) {
+        this.combo = 0;
+        const sprint = this.st === 'run' && Math.abs(this.vx) > P.runSpeed * 0.7;
+        this.startAttack(sprint ? 'barrage' : COMBO[0], bossX, d, ev);
+      }
     }
 
     switch (this.st) {
@@ -138,7 +152,7 @@ export class Player {
         if (canCancel || done) {
           if (inp.consume('jump', B)) { this.startJump(); break; }
           if (this.dashCd <= 0 && inp.consume('dash', B)) { this.startDash(d, ev); break; }
-          if (this.specialCd <= 0 && inp.consume('special', B)) { this.specialCd = P.specialCooldown; this.startAttack('barrage', bossX, d, ev); break; }
+          if (this.specialCd <= 0 && inp.consume('special', B)) { this.startSpecial(bossX, d, ev); break; }
           if (isCombo && this.combo < COMBO.length - 1 && inp.consume('attack', B)) { this.combo++; this.startAttack(COMBO[this.combo], bossX, d, ev); break; }
         }
         if (done) this.setState('idle', 'idle');
@@ -187,5 +201,9 @@ export class Player {
     this.setState('hurt', 'hurt');
   }
 
-  hurtBox(): Box { return { x0: this.x - P.bodyHalf, x1: this.x + P.bodyHalf, y0: GROUND + this.z, y1: GROUND + this.z + (this.st === 'squat' || this.st === 'land' || this.st === 'dash' ? 70 : P.bodyHeight) }; }
+  hurtBox(): Box {
+    const lift = this.st === 'attack' ? Math.max(0, this.frame.gy ?? 0) : 0;   // leaps inside an attack really leave the ground
+    const y0 = GROUND + this.z + lift;
+    return { x0: this.x - P.bodyHalf, x1: this.x + P.bodyHalf, y0, y1: y0 + (this.st === 'squat' || this.st === 'land' || this.st === 'dash' ? 70 : P.bodyHeight) };
+  }
 }

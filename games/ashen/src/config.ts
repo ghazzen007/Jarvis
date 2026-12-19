@@ -21,14 +21,14 @@ export const PLAYER = {
   buffer: 0.15,            // input buffer window
   dashSpeed: 360,
   dashCooldown: 0.32,
-  specialCooldown: 1.3,
+  specialCooldown: 2.2,
   hurtInvuln: 0.9,
   bodyHalf: 11,
   bodyHeight: 100,
 };
 
 export const BOSS = {
-  hp: 540,
+  hp: 640,
   poise: 46,               // stagger after this much damage in a short window
   bodyHalf: 38,
 };

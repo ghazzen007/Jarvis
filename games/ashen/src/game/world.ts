@@ -37,6 +37,7 @@ export class World implements PlayerEvents, BossWorld {
   time = 0; clock = 0; stop = 0; trauma = 0; timeScale = 1;
   comboN = 0; comboT = 0; maxCombo = 0; taken = 0;
   cam = 0; pcam = 0;
+  private bossWhite = 0;            // hit flash, counted in real time so hitstop never stretches it
   private fires: GroundFire[] = [];
   private pillars: Pillar[] = [];
   private balls: Fireball[] = [];
@@ -96,11 +97,17 @@ export class World implements PlayerEvents, BossWorld {
     const hy = clamp((box.y0 + box.y1) / 2 + 8, GROUND + 30, GROUND + 120);
     const heavy = hit.weight === 'heavy', med = hit.weight === 'med';
     this.stop = heavy ? FEEL.hitstopHeavy : med ? FEEL.hitstopMed : FEEL.hitstopLight;
+    this.bossWhite = (heavy ? 4 : 2) / 60;
     this.trauma = Math.min(1, this.trauma + (heavy ? FEEL.shakeHeavy : med ? 0.26 : FEEL.shakeLight));
     (heavy ? sfx.hitHeavy : sfx.hit)();
-    this.fx.spark(hx, hy, dir, heavy ? 16 : med ? 12 : 9);
-    this.fx.hitBurst(hx, hy, dir, heavy ? 12 : med ? 9 : 6, ['#fff6d8', '#ffd36b', '#ff9a3c'], heavy ? 260 : 190);
-    if (hit.tag === 'ember' || heavy) this.fx.embers(hx, hy, heavy ? 14 : 8, 8);
+    const steel = hit.tag === 'blade' || hit.tag === 'palm';
+    const cols = steel ? ['#ffffff', '#cfe0ff', '#9a8cff', '#6f63ff'] : ['#fff6d8', '#ffd36b', '#ff9a3c'];
+    this.fx.spark(hx, hy, dir, heavy ? 16 : med ? 12 : 9, steel ? '#e6eeff' : '#fff6d8');
+    if (steel) this.fx.smear(hx + dir * 10, hy, dir, heavy ? 34 : 24, '#dfe8ff');
+    this.fx.hitBurst(hx, hy, dir, heavy ? 12 : med ? 9 : 6, cols, heavy ? 260 : 190);
+    if (hit.tag === 'ember' || (heavy && !steel)) this.fx.embers(hx, hy, heavy ? 14 : 8, 8);
+    if (hit.tag === 'slam') { this.fx.dust(p.x + dir * 20, GROUND, 14, dir); this.fx.ring(p.x + dir * 24, GROUND + 2, 80, '#b9a8ff'); this.fx.burst(p.x + dir * 24, GROUND + 6, 10, cols, 160, 0.35); }
+    if (hit.tag === 'palm') { this.fx.ring(hx, hy, 46, '#a99bff'); this.fx.burst(hx, hy, 14, cols, 220, 0.4, 0); }
     this.fx.num(hx + rnd(-6, 6), hy + 14, hit.dmg, heavy ? '#ffd36b' : '#ffffff', heavy);
     this.comboN++; this.comboT = FEEL.comboWindow; this.maxCombo = Math.max(this.maxCombo, this.comboN); this.hud.combo(this.comboN);
     if (heavy) p.vx -= dir * 60;
@@ -151,6 +158,7 @@ export class World implements PlayerEvents, BossWorld {
     this.input.time += dt;
     this.clock += dt;
     this.trauma = Math.max(0, this.trauma - dt * 1.6);
+    this.bossWhite -= dt;
     const sdt = dt * this.timeScale;
     this.fx.update(sdt, this.cam - this.stage.W / 2, this.stage.W);
     for (const g of this.ghosts) g.life -= dt; this.ghosts = this.ghosts.filter(g => g.life > 0);
@@ -189,7 +197,7 @@ export class World implements PlayerEvents, BossWorld {
   private bodyPush() {
     const p = this.player, b = this.boss;
     if (b.st === 'dead' || b.st === 'charge' || b.st === 'leap' || p.z > 118) return;
-    const min = PC.bodyHalf + 30, dx = p.x - b.x;
+    const min = PC.bodyHalf + 40, dx = p.x - b.x;
     if (Math.abs(dx) < min) {
       const side = dx === 0 ? -b.face : Math.sign(dx);
       p.x = b.x + side * min;
@@ -239,7 +247,7 @@ export class World implements PlayerEvents, BossWorld {
     // boss
     const bf = b.frame;
     this.bossSpr.draw(bf, bX, GROUND + bZ - (bf.h - bf.foot), b.face);
-    this.bossSpr.flash = b.flash > 0 ? 1 : 0;
+    this.bossSpr.flash = this.bossWhite > 0 ? 1 : 0;
     this.bossSpr.opacity = b.alpha;
     this.bossSpr.setTint('#ff4020', b.phase === 2 ? 0.06 + Math.sin(this.clock * 6) * 0.03 : 0);
     const hot = bf.hb ? 1 : 0;
@@ -253,13 +261,13 @@ export class World implements PlayerEvents, BossWorld {
     this.ghostSpr.forEach((g, i) => {
       const gh = this.ghosts[i];
       if (!gh) { g.hide(); return; }
-      g.draw(gh.f, gh.x, gh.y, gh.dir); g.opacity = (gh.life / 0.2) * 0.45;
+      g.draw(gh.f, gh.x, gh.y + (gh.f.gy ?? 0), gh.dir); g.opacity = (gh.life / 0.2) * 0.45;
     });
 
     // player
     const blink = p.inv > 0 && p.st !== 'dead' && ((this.clock * 24) | 0) % 2 === 0;
     const pf = p.frame;
-    this.heroSpr.draw(pf, pX, GROUND + pZ, p.face);
+    this.heroSpr.draw(pf, pX, GROUND + pZ + (pf.gy ?? 0), p.face);
     this.heroSpr.mesh.rotation.z = p.st === 'dead' ? -p.face * Math.min(1.3, p.deadT * 3) : 0;
     this.heroSpr.opacity = p.st === 'dead' ? Math.max(0.35, 1 - p.deadT * 0.4) : blink ? 0.4 : 1;
     this.heroSpr.setTint('#ff2a44', p.flash * 0.7);

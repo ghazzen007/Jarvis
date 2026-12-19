@@ -29,7 +29,7 @@ export class Boss {
   hp = BC.hp; phase = 1; pendingPhase = false;
   st: BState = 'intro'; t = 0;
   clip: BossClip = BOSS.idle; clipName = 'idle'; fi = 0; ft = 0;
-  flash = 0; poise = 0; cd = 1.2; last = ''; nearT = 0; alpha = 1; deadT = 0;
+  poise = 0; cd = 1.2; last = ''; nearT = 0; alpha = 1; deadT = 0;
   private hitFrames = new Set<number>();
   private tickT = 0;
   private leapG = 0;
@@ -84,7 +84,7 @@ export class Boss {
 
   update(dt: number, w: BossWorld) {
     this.px = this.x; this.pz = this.z;
-    this.t += dt; this.flash = Math.max(0, this.flash - dt);
+    this.t += dt;
     this.poise = Math.max(0, this.poise - dt * 7);
     this.nearT = Math.abs(w.px - this.x) < 150 ? this.nearT + dt : Math.max(0, this.nearT - dt * 2);
     const a = this.advance(dt);
@@ -232,7 +232,7 @@ export class Boss {
   /** Called by the world when the player lands a hit. */
   takeHit(dmg: number, poise: number, dir: number) {
     if (this.st === 'dead') return;
-    this.hp = Math.max(0, this.hp - dmg); this.flash = 0.07;
+    this.hp = Math.max(0, this.hp - dmg);
     if (this.hp <= 0) { this.go('dead', 'death'); this.vx = dir * 120; this.z = 0; this.vz = 0; sfx.boom(); return; }
     if (this.hp <= BC.hp / 2 && this.phase === 1) this.pendingPhase = true;
     const armored = this.st === 'leap' || this.st === 'charge' || this.st === 'roar' || this.st === 'intro' || this.st === 'stagger';

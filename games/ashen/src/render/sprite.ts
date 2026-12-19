@@ -26,7 +26,9 @@ void main() {
   gl_FragColor = vec4(col, opacity);
 }`;
 
-export interface Frame { x: number; y: number; w: number; h: number; ax: number }
+/** gy: height of the frame's bottom above the ground line (airborne > 0, dust below feet < 0).
+ *  hb: hitbox drawn in this frame (slash trail / fire) relative to anchor + ground, facing right. */
+export interface Frame { x: number; y: number; w: number; h: number; ax: number; gy?: number; hb?: [number, number, number, number] | null }
 
 export class PixelSprite {
   readonly mesh: THREE.Mesh;
