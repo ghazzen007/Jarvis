@@ -61,6 +61,9 @@ h2{font:700 clamp(32px,8vw,52px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
 .how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;text-align:left;margin:18px auto 0;max-width:460px;font-size:14px;color:#c7d2f5}
 .how b{color:var(--moon);font-weight:600}
 .small{font-size:13px;color:var(--dim);margin-top:14px}
+#hud.pv .bar,#hud.pv .moonbar,#hud.pv #bossbox{display:none}
+#bSlow{display:none;width:auto;padding:0 10px}#hud.pv #bSlow{display:grid}#bSlow.on{background:rgba(120,160,255,.45)}
+.pick{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
 #rot{display:none;margin-top:12px;color:var(--ice);font-size:14px}
 @media (orientation:portrait){#rot{display:block}}
 .stats{font-size:17px;color:var(--ice);margin:4px 0 20px}
@@ -75,7 +78,7 @@ h2{font:700 clamp(32px,8vw,52px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
     <div class="bar"><b id="phpb"></b><i id="php"></i></div>
     <div class="moonbar" id="mbar"><i id="pmeter"></i></div>
   </div>
-  <div id="mid"><button class="sb" id="bPause" aria-label="Pause">II</button><button class="sb" id="bMute" aria-label="Sound">♪</button></div>
+  <div id="mid"><button class="sb" id="bPause" aria-label="Pause">II</button><button class="sb" id="bMute" aria-label="Sound">♪</button><button class="sb" id="bSlow" aria-label="Slow motion">¼×</button></div>
   <div id="bossbox">
     <div class="who">Wraith of the Blue Pyre</div>
     <div class="bar"><b id="bhpb"></b><i id="bhp"></i></div>
@@ -97,7 +100,7 @@ h2{font:700 clamp(32px,8vw,52px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
   <div class="card">
     <h1>MOONFANG</h1>
     <p class="tag">A detective cursed with the moon. A wraith of blue fire.</p>
-    <button class="go" id="bStart">Start the fight</button>
+    <div class="pick"><button class="go" id="bStart">Fight as the Detective</button><button class="go ghost" id="bSword">Swordsman: walk preview</button></div>
     <div class="how">
       <div><b>HIT</b> punch combo (tap 3×)</div>
       <div><b>KICK</b> flying spin kick</div>
@@ -109,7 +112,7 @@ h2{font:700 clamp(32px,8vw,52px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
   </div>
 </div>
 <div class="ov" id="pause">
-  <div class="card"><h2>Paused</h2><p class="tag">Catch your breath, detective.</p><button class="go" id="bResume">Resume</button><button class="go ghost" id="bQuit">Restart</button></div>
+  <div class="card"><h2>Paused</h2><p class="tag">Catch your breath, detective.</p><button class="go" id="bResume">Resume</button><button class="go ghost" id="bQuit">Restart</button><button class="go ghost" id="bMenu">Menu</button></div>
 </div>
 <div class="ov" id="end">
   <div class="card"><h2 id="endT">Wraith banished</h2><p class="stats" id="endS"></p><button class="go" id="bAgain">Fight again</button></div>
@@ -168,6 +171,7 @@ function tone(dur, f0, f1, vol, type = 'square', delay = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
 const SFX = {
+  step() { nz(0.07, 500, 140, 0.12, 'lowpass', 0.9); tone(0.07, 120, 70, 0.08, 'sine'); },
   swing() { nz(0.12, 2500, 900, 0.25); },
   hit() { nz(0.09, 1800, 400, 0.5); tone(0.12, 160, 60, 0.35, 'sine'); },
   heavy() { nz(0.16, 1200, 200, 0.6); tone(0.2, 120, 40, 0.5, 'sine'); },
@@ -539,6 +543,40 @@ function startCleave(p, kind) {
   p.st = 'cleave'; p.kind = kind; p.t = 0; p.didHit = 0;
 }
 
+/* ---------- swordsman (walk preview) ----------
+   Animation is driven by distance travelled, not time: one frame per SW.step px,
+   so the planted boot never slides at any speed (accel, decel, settle). */
+const SW = AS.sword;
+const SW_MAX = 60, SW_ACC = SW_MAX / 0.12, SW_DEC = SW_MAX / 0.09;
+function updateSword(p, dt) {
+  const d = dirInput();
+  if (d && p.v && Math.sign(p.v) === -d) p.v = 0;          // snappy turn: no moonwalk
+  if (d) p.face = d;
+  let target = d * SW_MAX;
+  if (!d && p.wf === 1 && p.dist < SW.step * 0.6) { p.wf = 0; p.dist = 0; }   // released right after starting: back to rest
+  if (!d && p.wf !== 0) target = p.face * SW_MAX * 0.75;   // otherwise finish the step to the rest pose
+  const rate = Math.abs(target) > Math.abs(p.v) ? SW_ACC : SW_DEC;
+  p.v = p.v < target ? Math.min(target, p.v + rate * dt) : Math.max(target, p.v - rate * dt);
+  const ox = p.x;
+  p.x = clamp(p.x + p.v * dt, 16, W - 16);
+  const b = G.boss;
+  if (b && b.alpha > 0.5) { const minD = 34, dx = p.x - b.x; if (Math.abs(dx) < minD) p.x = clamp(b.x + (dx >= 0 ? minD : -minD), 16, W - 16); }
+  const moved = Math.abs(p.x - ox);
+  if (moved < 0.01 && !d) { p.v = 0; if (p.wf !== 0) p.wf = 0; p.dist = 0; return; }
+  p.dist += moved;
+  while (p.dist >= SW.step) {
+    p.dist -= SW.step; p.wf = (p.wf + 1) % 8;
+    if (SW.contact.includes(p.wf)) { snd('step'); dust(p.x + p.face * 6, 3); }
+    if (!d && p.wf === 0) { p.v = 0; p.dist = 0; break; }
+  }
+}
+function drawSword(p) {
+  const left = Math.round(p.face > 0 ? p.x - SW.ax : p.x - (SW.fw - SW.ax)), top = Math.round(GROUND - SW.base);
+  ctx.save(); ctx.translate(left + (p.face < 0 ? SW.fw : 0), top); if (p.face < 0) ctx.scale(-1, 1);
+  ctx.drawImage(IMG.sword, p.wf * SW.fw, 0, SW.fw, SW.fh, 0, 0, SW.fw, SW.fh);
+  ctx.restore();
+}
+
 /* ---------- damage ---------- */
 function hitBoss(dmg, x, y, heavy) {
   const b = G.boss; if (!b || b.st === 'dying' || b.alpha < 0.5) return;
@@ -899,7 +937,7 @@ function render() {
   const p = G.p;
   if (p) {
     ctx.fillStyle = 'rgba(0,0,10,.4)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 1, (p.form === 'wolf' ? 22 : 12) * (1 - Math.min(0.5, p.z / 150)), 3, 0, 0, 7); ctx.fill();
-    if (p.form === 'wolf') drawWolf(p); else drawDet(p);
+    if (G.hero === 'sword') drawSword(p); else if (p.form === 'wolf') drawWolf(p); else drawDet(p);
   }
   drawProj(); drawParts(); drawNums(); drawBanner();
   ctx.restore();
@@ -913,7 +951,7 @@ function render() {
 const hudEls = { php: $('php'), phpb: $('phpb'), bhp: $('bhp'), bhpb: $('bhpb'), pm: $('pmeter'), mbar: $('mbar'), bW: $('bW'), bS: $('bS') };
 let hudCache = '';
 function hud() {
-  const p = G.p, b = G.boss; if (!p || !b) return;
+  const p = G.p, b = G.boss; if (!p || !b || G.hero === 'sword') return;
   const ph = p.hp / p.max, bh = b.hp / b.max, m = p.meter / 100;
   const cdS = p.form === 'human' ? Math.max(0, p.cd / 4.5) : Math.max(0, p.cd / 2.2);
   const cdW = p.form === 'human' ? 0 : Math.max(0, p.hcd / 9);
@@ -931,7 +969,8 @@ function hud() {
 
 /* ---------- flow ---------- */
 function show(id, on) { $(id).classList.toggle('on', on); }
-function startGame() {
+function startGame(hero) {
+  G.hero = hero === 'sword' ? 'sword' : 'det';
   audio(); if (AC && AC.state === 'suspended') AC.resume();
   try { const el = document.documentElement; if (el.requestFullscreen && !document.fullscreenElement && matchMedia('(pointer:coarse)').matches) el.requestFullscreen().then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape').catch(() => {})).catch(() => {}); } catch (e) {}
   layout();
@@ -941,7 +980,19 @@ function startGame() {
   G.mode = 'play'; musicOn = true; hudCache = '';
   show('menu', false); show('end', false); show('pause', false);
   $('hud').classList.add('on'); $('lp').classList.add('on'); $('rp').classList.add('on');
-  banner('WRAITH OF THE BLUE PYRE', 'land hits to fill the moon, then become the wolf', 2.8);
+  $('hud').classList.toggle('pv', G.hero === 'sword');
+  if (G.hero === 'sword') {
+    Object.assign(G.p, { v: 0, wf: 0, dist: 0 });
+    G.boss.st = 'preview'; G.boss.alpha = 1; musicOn = false;
+    $('pname').textContent = 'Swordsman'; $('rp').classList.remove('on');
+    banner('SWORDSMAN', 'walk preview: his attacks come with the next sprite sheets', 3);
+  } else banner('WRAITH OF THE BLUE PYRE', 'land hits to fill the moon, then become the wolf', 2.8);
+}
+function toMenu() {
+  G.mode = 'menu'; G.hero = 'det'; G.p = null; G.boss = null; G.haz = []; G.proj = []; G.banner = null; G.timeScale = 1; musicOn = false;
+  if (AC) AC.resume();
+  show('pause', false); show('end', false); show('menu', true);
+  $('hud').classList.remove('on', 'pv'); $('lp').classList.remove('on'); $('rp').classList.remove('on'); $('bSlow').classList.remove('on');
 }
 function endGame(won) {
   if (G.mode !== 'play') return;
@@ -957,10 +1008,13 @@ function togglePause() {
   if (G.mode === 'play') { G.mode = 'pause'; show('pause', true); if (AC) AC.suspend(); }
   else if (G.mode === 'pause') { G.mode = 'play'; show('pause', false); if (AC) AC.resume(); last = performance.now(); }
 }
-$('bStart').addEventListener('click', startGame);
-$('bAgain').addEventListener('click', startGame);
+$('bStart').addEventListener('click', () => startGame('det'));
+$('bSword').addEventListener('click', () => startGame('sword'));
+$('bAgain').addEventListener('click', () => startGame(G.hero));
+$('bMenu').addEventListener('click', toMenu);
+$('bSlow').addEventListener('click', () => { G.timeScale = G.timeScale === 0.25 ? 1 : 0.25; $('bSlow').classList.toggle('on', G.timeScale === 0.25); });
 $('bResume').addEventListener('click', togglePause);
-$('bQuit').addEventListener('click', () => { G.mode = 'play'; startGame(); });
+$('bQuit').addEventListener('click', () => { G.mode = 'play'; startGame(G.hero); });
 $('bPause').addEventListener('click', togglePause);
 $('bMute').addEventListener('click', () => { audio(); muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; $('bMute').style.opacity = muted ? 0.45 : 1; });
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') togglePause(); });
@@ -968,7 +1022,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden && G.m
 /* ---------- loop ---------- */
 let last = performance.now();
 function frame(now) {
-  let dt = Math.min(1 / 30, (now - last) / 1000); last = now;
+  let dt = Math.min(1 / 30, (now - last) / 1000) * (G.timeScale || 1); last = now;
   if (G.mode === 'play' || G.mode === 'end' || G.mode === 'menu') step(dt);
   render(); hud(); music();
   requestAnimationFrame(frame);
@@ -983,6 +1037,7 @@ function step(dt) {
   if (G.mode === 'menu') { menuDemo(dt); return; }
   if (G.stop > 0) { G.stop -= dt; return; }
   const p = G.p, b = G.boss;
+  if (G.hero === 'sword') { updateSword(p, dt); updateBoss(b, dt); return; }
   if (G.slow < 1 && p.st !== 'transform' && !p.dead && b.st !== 'dying') G.slow = Math.min(1, G.slow + dt * 2);
   const sdt = dt * G.slow;
   if (G.mode === 'play' && !p.dead && b.st !== 'dying') G.time += dt;
@@ -1001,8 +1056,8 @@ function menuDemo(dt) {
 /* ---------- boot ---------- */
 async function boot() {
   try { best = +localStorage.getItem('moonfang-best') || 0; } catch (e) {}
-  const [det, wolf, boss] = await Promise.all([load(AS.det), load(AS.wolf), load(AS.boss)]);
-  IMG = { det, wolf, boss, detWhite: tint(det, '#fff'), detRed: tint(det, '#ff4060'), wolfWhite: tint(wolf, '#fff'), wolfRed: tint(wolf, '#ff4060'), bossWhite: tint(boss, '#fff') };
+  const [det, wolf, boss, sword] = await Promise.all([load(AS.det), load(AS.wolf), load(AS.boss), load(AS.sword.img)]);
+  IMG = { det, wolf, boss, sword, detWhite: tint(det, '#fff'), detRed: tint(det, '#ff4060'), wolfWhite: tint(wolf, '#fff'), wolfRed: tint(wolf, '#ff4060'), bossWhite: tint(boss, '#fff') };
   try { await document.fonts.load('600 12px "Pixelify Sans"'); } catch (e) {}
   layout();
   requestAnimationFrame(t => { last = t; requestAnimationFrame(frame); });
