@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#07080f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Moonfang: Curse of the Cinder King</title>
+<meta name="claude:search" content="Moonfang is a pixel-art 2D boss-rush brawler for phones. Play a sharp-suited detective who punches, flying-kicks, dodges and transforms into a moon-cursed wolf knight. Five chapters: ember imps in a graveyard, Vance the hired fist, Raven the exiled blade, the Wraith of the Blue Pyre and Leonis the Cinder King, a fire-breathing lion knight.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--ink:#e6ecff;--dim:#8f9cc8;--blue:#4d9dff;--ice:#bfe6ff;--moon:#f3efe0;--red:#ff5a6e;--fire:#ffb23d;--line:rgba(170,195,255,.35)}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;background:#07080f;color:var(--ink);font:16px/1.4 "Pixelify Sans",system-ui,sans-serif;overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+#wrap{position:fixed;inset:0;display:flex;align-items:center;justify-content:center}
+@media (orientation:portrait){#wrap{align-items:flex-start;padding-top:calc(env(safe-area-inset-top) + 70px)}}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#hud{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 0 calc(env(safe-area-inset-left) + 12px);display:flex;justify-content:space-between;align-items:flex-start;gap:12px;pointer-events:none;opacity:0;transition:opacity .4s;z-index:2}
+#hud.on{opacity:1}
+.who{font-size:13px;font-weight:600;letter-spacing:.02em;text-shadow:0 1px 0 #000;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:11px;width:clamp(110px,24vw,220px);background:#141833;border:2px solid #000;box-shadow:0 0 0 1px var(--line);position:relative}
+.bar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#ff8a96,#e0334f);transition:transform .15s}
+.bar b{position:absolute;inset:0;transform-origin:left;background:#fff;opacity:.55;transition:transform .6s .25s}
+#bossbox{text-align:right;transition:opacity .3s}
+#bossbox.hide{opacity:0}
+#bossbox .bar{width:clamp(140px,34vw,330px);margin-left:auto}
+#bossbox .bar i{background:linear-gradient(#8fd0ff,#2a6cff);transform-origin:right}
+#bossbox.fire .bar i{background:linear-gradient(#ffd27a,#e0501f)}
+#bossbox.violet .bar i{background:linear-gradient(#d8b4ff,#7a35e0)}
+#bossbox.steel .bar i{background:linear-gradient(#dfe6f0,#7d8aa3)}
+#bossbox .bar b{transform-origin:right}
+#bossbox .bar u{position:absolute;top:-2px;bottom:-2px;left:50%;width:2px;background:#000}
+.moonbar{margin-top:4px;height:8px;width:clamp(90px,19vw,180px);background:#141833;border:2px solid #000;box-shadow:0 0 0 1px var(--line);position:relative}
+.moonbar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#fffbe8,#c9c3a8);transition:transform .15s}
+.moonbar.full{animation:glow 1s infinite alternate}
+@keyframes glow{to{box-shadow:0 0 10px 2px #fff6cf}}
+#mid{display:flex;gap:8px;pointer-events:auto;flex-direction:column;align-items:center}
+#mid>div{display:flex;gap:8px}
+#stg{font-size:11px;color:var(--dim);white-space:nowrap;text-shadow:0 1px 0 #000}
+.sb{width:38px;height:38px;border-radius:10px;border:2px solid var(--line);background:rgba(16,20,44,.55);color:var(--ink);font:600 13px "Pixelify Sans",sans-serif;display:grid;place-items:center;padding:0;cursor:pointer}
+.pad{position:fixed;bottom:calc(env(safe-area-inset-bottom) + 14px);opacity:0;pointer-events:none;transition:opacity .4s;z-index:3}
+.pad.on{opacity:1;pointer-events:auto}
+#lp{left:calc(env(safe-area-inset-left) + 14px);display:flex;gap:12px}
+#rp{right:calc(env(safe-area-inset-right) + 12px);width:236px;height:172px}
+.btn{position:absolute;border-radius:50%;border:2px solid var(--line);background:rgba(16,20,44,.5);color:var(--ink);font:700 13px "Pixelify Sans",sans-serif;display:grid;place-items:center;touch-action:none;overflow:hidden;backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+#lp .btn{position:relative;width:74px;height:74px}
+.btn.down{background:rgba(120,160,255,.45);border-color:#cfe0ff;transform:scale(.94)}
+.btn svg{width:28px;height:28px;fill:currentColor}
+.btn::after{content:"";position:absolute;inset:0;border-radius:50%;background:conic-gradient(rgba(0,0,0,.62) calc(var(--cd,0)*360deg),transparent 0)}
+#bA{width:84px;height:84px;right:72px;bottom:0;font-size:16px;border-color:rgba(255,190,200,.55)}
+#bJ{width:64px;height:64px;right:0;bottom:14px}
+#bD{width:58px;height:58px;right:166px;bottom:8px;color:var(--ice)}
+#bS{width:60px;height:60px;right:96px;bottom:94px}
+#bW{width:60px;height:60px;right:14px;bottom:92px;color:var(--moon)}
+#bW.ready{border-color:#fff6cf;background:rgba(255,246,207,.22);animation:glow .8s infinite alternate}
+#bW.off{opacity:.45}
+.ov{position:fixed;inset:0;display:none;place-items:center;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 14px);background:radial-gradient(ellipse at 50% 40%,rgba(10,14,34,.55),rgba(4,5,12,.93));text-align:center;z-index:5;overflow:auto}
+.ov.on{display:grid}
+.card{max-width:620px;width:100%}
+h1{font:700 clamp(40px,10vw,78px)/1 "Pixelify Sans",sans-serif;margin:0;color:var(--moon);text-shadow:0 0 18px rgba(255,246,207,.35),0 4px 0 #1a2350}
+.sub1{font:600 clamp(14px,3.4vw,19px) "Pixelify Sans",sans-serif;color:var(--fire);letter-spacing:.12em;margin-top:4px;text-shadow:0 0 12px rgba(255,120,40,.5)}
+h2{font:700 clamp(30px,7.5vw,50px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
+.tag{color:var(--ice);margin:10px 0 16px;font-size:16px}
+.go{font:700 19px "Pixelify Sans",sans-serif;color:#0a0d1e;background:var(--moon);border:0;border-radius:12px;padding:12px 26px;min-height:48px;box-shadow:0 4px 0 #8f8a73,0 0 24px rgba(255,246,207,.35);cursor:pointer;margin:4px}
+.go:active{transform:translateY(3px);box-shadow:0 1px 0 #8f8a73}
+.go:focus-visible,.sb:focus-visible,.ch:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
+.ghost{background:transparent;color:var(--ink);box-shadow:none;border:2px solid var(--line)}
+.ghost:active{box-shadow:none}
+.how{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 18px;text-align:left;margin:14px auto 0;max-width:500px;font-size:14px;color:#c7d2f5}
+.how b{color:var(--moon);font-weight:600}
+.small{font-size:12px;color:var(--dim);margin-top:12px}
+.chs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:14px auto 0;max-width:560px}
+.ch{border:2px solid var(--line);border-radius:10px;background:rgba(16,20,44,.6);color:var(--ink);padding:8px 4px;font:600 12px/1.2 "Pixelify Sans",sans-serif;cursor:pointer;min-height:56px}
+.ch span{display:block;font-size:20px;color:var(--moon)}
+.ch[disabled]{opacity:.35;cursor:default}
+.ch.done{border-color:rgba(255,246,207,.6)}
+#rot{display:none;margin-top:10px;color:var(--ice);font-size:14px}
+@media (orientation:portrait){#rot{display:block}}
+.stats{font-size:16px;color:var(--ice);margin:4px 0 16px;line-height:1.6}
+.rank{font:700 64px/1 "Pixelify Sans",sans-serif;color:var(--fire);text-shadow:0 0 20px rgba(255,140,40,.6),0 4px 0 #3a1a08}
+@media (max-height:430px){.how{display:none}.tag{margin:6px 0 10px}}
+</style>
+</head>
+<body>
+<div id="wrap"><canvas id="cv" width="480" height="270" aria-label="Game screen"></canvas></div>
+
+<div id="hud">
+  <div>
+    <div class="who" id="pname">Detective</div>
+    <div class="bar"><b id="phpb"></b><i id="php"></i></div>
+    <div class="moonbar" id="mbar"><i id="pmeter"></i></div>
+  </div>
+  <div id="mid"><div><button class="sb" id="bPause" aria-label="Pause">II</button><button class="sb" id="bMute" aria-label="Sound">♪</button></div><div id="stg"></div></div>
+  <div id="bossbox">
+    <div class="who" id="bname">Boss</div>
+    <div class="bar"><b id="bhpb"></b><i id="bhp"></i><u></u></div>
+  </div>
+</div>
+
+<div class="pad" id="lp">
+  <div class="btn" id="bL" aria-label="Move left"><svg viewBox="0 0 24 24"><path d="M16 3 6 12l10 9z"/></svg></div>
+  <div class="btn" id="bR" aria-label="Move right"><svg viewBox="0 0 24 24"><path d="m8 3 10 9-10 9z"/></svg></div>
+</div>
+<div class="pad" id="rp">
+  <div class="btn" id="bS">KICK</div>
+  <div class="btn" id="bW">WOLF</div>
+  <div class="btn" id="bD">DODGE</div>
+  <div class="btn" id="bA">HIT</div>
+  <div class="btn" id="bJ">JUMP</div>
+</div>
+
+<div class="ov on" id="menu">
+  <div class="card">
+    <h1>MOONFANG</h1>
+    <div class="sub1">CURSE OF THE CINDER KING</div>
+    <p class="tag">A detective cursed by the moon. Five nights. One king of fire.</p>
+    <div><button class="go" id="bNew">New hunt</button><button class="go ghost" id="bCont">Continue</button></div>
+    <div class="chs" id="chs"></div>
+    <div class="how">
+      <div><b>HIT</b> punch combo, tap 3×</div>
+      <div><b>KICK</b> flying spin kick</div>
+      <div><b>JUMP</b> leap fire waves · HIT in air</div>
+      <div><b>DODGE</b> dash through attacks. Dodge late for PERFECT</div>
+      <div><b>WOLF</b> when the moon bar is full</div>
+      <div><b>Combos</b> build your rank. Getting hit breaks it</div>
+    </div>
+    <div id="rot">Turn your phone sideways for the best view.</div>
+    <div class="small">Keyboard: ← → move · J hit · K jump · L kick · Shift / ; dodge · I wolf · P pause</div>
+  </div>
+</div>
+<div class="ov" id="pause">
+  <div class="card"><h2>Paused</h2><p class="tag">Catch your breath, detective.</p><button class="go" id="bResume">Resume</button><button class="go ghost" id="bQuit">Retry chapter</button><button class="go ghost" id="bMenu">Menu</button></div>
+</div>
+<div class="ov" id="end">
+  <div class="card"><h2 id="endT">Chapter clear</h2><div class="rank" id="endR"></div><p class="stats" id="endS"></p><div id="endB"></div></div>
+</div>
+<script>/*ASSETS*/</script>
+<script>/*GAME*/</script>
+</body>
+</html>
