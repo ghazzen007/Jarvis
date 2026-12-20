@@ -59,14 +59,14 @@ function startChapter(i, keep) {
   G.time = 0; G.hitsTaken = 0; G.slow = 1; G.moonFlare = 0; G.flash = 0; G.combo = 0; G.comboT = 0; G.maxCombo = 0; G.score = 0; G.clearT = 0; G.stop = 0;
   G.p.x = Math.round(W * 0.2);
   G.boss = null; G.waves = null;
-  if (i === 0) { G.waves = [[0, 0], [0, 0, 0], [0, 1, 0, 0]]; G.wave = -1; G.waveT = 1.6; }
+  if (i === 0) { G.waves = [[0, 0], [0, 0, 0], [0, 1, 0], [0, 0, 0, 0], [0, 1, 0]]; G.wave = -1; G.waveT = 1.6; }
   else if (i === 1) G.boss = newActor(VANCE);
   else if (i === 2) G.boss = newActor(RAVEN);
   else if (i === 3) G.boss = newWraith();
   else G.boss = newActor(LEONIS);
   if (G.boss) G.boss.x = Math.round(W * 0.75);
   const T = STAGES[i];
-  $('pname').textContent = 'Detective'; $('bS').textContent = 'KICK'; $('bW').textContent = 'WOLF';
+  setUI('human');
   $('stg').textContent = `Ch. ${i + 1} · ${T.name}`;
   hudEls.bossbox.className = T.bar;
   G.mode = 'play'; musicOn = true; hudCache = ''; beatN = 0;
@@ -89,7 +89,7 @@ function chapterClear() {
   $('endR').textContent = r;
   $('endS').innerHTML = `${STAGES[i].name}<br>Time ${G.time.toFixed(1)}s · hits taken ${G.hitsTaken} · best combo ${G.maxCombo}<br>Score ${Math.round(G.score).toLocaleString()}` +
     (last && G.run ? `<br><br>Hunt complete from chapter ${G.run.start + 1}: ${G.run.time.toFixed(0)}s · ranks ${G.run.ranks.join(' ')} · total ${G.run.score.toLocaleString()}<br>The moon sets. The detective lights a cigarette with the last ember.` : '');
-  const keep = { hp: Math.min(G.p.max, G.p.hp + 45), meter: G.p.form === 'wolf' ? 40 : G.p.meter };
+  const keep = { hp: Math.min(G.p.max, G.p.hp + 45), meter: G.p.form === 'ronin' ? 40 : G.p.meter };
   const btns = $('endB'); btns.innerHTML = '';
   if (!last) mkBtn(btns, `Next: ${STAGES[i + 1].name}`, 'go', () => startChapter(i + 1, keep));
   else mkBtn(btns, 'Hunt again', 'go', () => startRun(0));
@@ -104,7 +104,7 @@ function endChapter(won) {
   const i = G.stage, B = bossFrac();
   $('endT').textContent = 'You fell';
   $('endR').textContent = '';
-  const tips = ['Dodge just before a hit lands for a PERFECT: slow motion and moon energy.', 'Jump over ground fire waves. Dodge through what you cannot jump.', 'Keep the combo alive: it fills the moon bar faster and can crit.', 'Bosses flash red right before they strike.', 'In wolf form, HOWL heals, clears projectiles and interrupts casts.'];
+  const tips = ['Dodge just before a hit lands for a PERFECT: slow motion and moon energy.', 'Jump over ground fire waves. Dodge through what you cannot jump.', 'Keep the combo alive: it fills the moon bar faster and can crit.', 'Bosses flash red right before they strike.', 'As the Moon Ronin, SEAL heals, clears projectiles and interrupts casts.', 'Chain HIT three times as the Moon Ronin: rising cut, kick, then a heavy overhead.'];
   const t2 = { 1: 'Vance winds up before his rushing knee. Step back, then punish.', 2: 'Raven\u2019s clones cannot be jumped: dodge through them.', 3: 'The Wraith teleports when you hug it. Mind the floor fire.', 4: 'Leonis cannot turn while he breathes fire. Get behind him.' }[i];
   $('endS').innerHTML = `${B.name} had ${Math.round(B.f * 100)}% left.<br>${t2 || pick(tips)}`;
   const btns = $('endB'); btns.innerHTML = '';
@@ -198,10 +198,10 @@ function menuDemo(dt) {
 /* ---------- boot ---------- */
 async function boot() {
   try { progress = +localStorage.getItem('moonfang2-progress') || 0; } catch (e) {}
-  const [det, wolf, boss, lion, raven, brawler, imp] = await Promise.all([load(AS.det), load(AS.wolf), load(AS.boss), load(AS.lion.img), load(AS.raven.img), load(AS.brawler.img), load(AS.imp.img)]);
-  IMG = { det, wolf, boss, lion, raven, brawler, imp,
+  const [det, ronin, boss, lion, raven, brawler, imp] = await Promise.all([load(AS.det), load(AS.ronin.img), load(AS.boss), load(AS.lion.img), load(AS.raven.img), load(AS.brawler.img), load(AS.imp.img)]);
+  IMG = { det, ronin, boss, lion, raven, brawler, imp,
     detW: tint(det, '#fff'), detR: tint(det, '#ff4060'), detG: tint(det, '#6fa8ff'),
-    wolfW: tint(wolf, '#fff'), wolfR: tint(wolf, '#ff4060'), wolfG: tint(wolf, '#bfe6ff'),
+    roninW: tint(ronin, '#fff'), roninR: tint(ronin, '#ff4060'), roninG: tint(ronin, '#bfe6ff'),
     bossW: tint(boss, '#fff'),
     lionW: tint(lion, '#fff'), lionR: tint(lion, '#ff3a10'), lionG: tint(lion, '#ff7a2a'),
     ravenW: tint(raven, '#fff'), ravenR: tint(raven, '#ff2a50'), ravenG: tint(raven, '#9a5cff'),

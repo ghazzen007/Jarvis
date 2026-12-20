@@ -247,42 +247,44 @@ function ambient() {
 /* ---------- player drawing ---------- */
 function drawDet(p) {
   const r = detRect(p);
-  const blink = p.inv > 0 && p.st !== 'special' && p.st !== 'transform' && p.st !== 'dodge' && ((G.t * 20) | 0) % 2;
+  const blink = p.inv > 0 && p.st !== 'special' && p.st !== 'transform' && p.st !== 'dodge' && p.st !== 'hurt' && ((G.t * 20) | 0) % 2;
   ctx.save();
   if (p.dead) { ctx.translate(p.x, GROUND); ctx.rotate(-p.face * p.ang); ctx.translate(-p.x, -GROUND); ctx.globalAlpha = Math.max(0.3, 1 - p.t * 0.3); }
-  if (blink) ctx.globalAlpha = 0.45;
+  else if (p.rot) { const py = GROUND - p.z; ctx.translate(p.x, py); ctx.rotate(p.rot); ctx.translate(-p.x, -py); }
+  if (blink) ctx.globalAlpha = 0.55;
   ctx.translate(r.left + (p.face < 0 ? r.w : 0), r.top); if (p.face < 0) ctx.scale(-1, 1);
   const m = r.m;
   ctx.drawImage(IMG.det, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]);
-  if (p.flash > 0) { ctx.globalAlpha = p.flash * 0.45; ctx.drawImage(IMG.detR, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
-  if (p.st === 'transform') { ctx.globalAlpha = Math.min(1, p.t / 0.5); ctx.drawImage(IMG.detW, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
-  if (p.st === 'dodge') { ctx.globalAlpha = 0.35; ctx.drawImage(IMG.detG, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
+  const hw = p.hurtT < 0.07 ? 1 : 0;
+  if (hw) { ctx.globalAlpha = 0.9; ctx.drawImage(IMG.detW, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
+  else if (p.flash > 0) { ctx.globalAlpha = p.flash * 0.5; ctx.drawImage(IMG.detR, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
+  if (p.st === 'transform') { ctx.globalAlpha = Math.min(1, p.t / 0.45); ctx.drawImage(IMG.detW, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
+  if (p.st === 'dodge') { ctx.globalAlpha = 0.3 * (1 - Math.min(1, p.t / 0.28)); ctx.drawImage(IMG.detG, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); }
   ctx.restore();
 }
-function drawWolf(p, ghost) {
-  const img = IMG.wolf, ax = 38, blink = !ghost && p.inv > 0 && p.st !== 'transform' && p.st !== 'howl' && p.st !== 'dodge' && ((G.t * 20) | 0) % 2;
-  ctx.save();
-  ctx.translate(Math.round(p.x), Math.round(GROUND - p.z));
-  if (p.dead) { ctx.rotate(-p.face * p.ang); ctx.globalAlpha = Math.max(0.3, 1 - p.t * 0.3); }
-  ctx.scale(p.face, 1); ctx.rotate(p.ang || 0); ctx.scale(p.sx || 1, p.sy || 1);
-  if (ghost) { ctx.globalAlpha = ghost; ctx.drawImage(IMG.wolfG, -ax, -img.height); ctx.restore(); return; }
-  if (p.st === 'walk') ctx.translate(0, -Math.abs(Math.sin(G.t * 9)) * 2);
-  if (blink) ctx.globalAlpha = 0.5;
-  const a = 0.18 + Math.sin(G.t * 4) * 0.06;
-  const gr = ctx.createRadialGradient(0, -60, 10, 0, -60, 75); gr.addColorStop(0, `rgba(220,235,255,${a})`); gr.addColorStop(1, 'rgba(220,235,255,0)');
-  ctx.fillStyle = gr; ctx.fillRect(-80, -140, 160, 150);
-  ctx.drawImage(img, -ax, -img.height);
-  if (p.flash > 0) { ctx.globalAlpha = p.flash * 0.4; ctx.drawImage(IMG.wolfR, -ax, -img.height); }
-  if (p.st === 'transform') { ctx.globalAlpha = Math.max(0, 1 - (p.t - 0.6) / 0.4); ctx.drawImage(IMG.wolfW, -ax, -img.height); }
-  ctx.restore();
+function drawRonin(p) {
+  const m = roninM(p), y = GROUND - p.z;
+  const blink = p.inv > 0 && !['transform', 'revert', 'dodge', 'ratk', 'seal', 'dive'].includes(p.st) && ((G.t * 20) | 0) % 2;
+  // soft moonlight aura
+  const a = 0.14 + Math.sin(G.t * 4) * 0.05;
+  const gr = ctx.createRadialGradient(p.x, y - 55, 8, p.x, y - 55, 70); gr.addColorStop(0, `rgba(220,235,255,${a})`); gr.addColorStop(1, 'rgba(220,235,255,0)');
+  ctx.fillStyle = gr; ctx.fillRect(p.x - 75, y - 130, 150, 140);
+  let rot = p.rot || 0, alpha = blink ? 0.55 : 1;
+  if (p.dead) { rot = -p.face * p.ang; alpha = Math.max(0.3, 1 - p.t * 0.3); }
+  let white = p.hurtT < 0.07 ? 0.85 : 0;
+  if (p.st === 'transform') white = Math.max(0, 1 - p.t / 0.45);
+  if (p.st === 'revert') white = Math.min(1, p.t / 0.44);
+  if (p.st === 'dodge') white = 0.15;
+  spr('ronin', m, p.x, y, p.face, { alpha, rot, white, red: p.flash * 0.45 });
 }
 function drawGhosts() {
   for (const g of G.ghosts) {
     const a = 0.45 * (1 - g.t / 0.25); if (a <= 0) continue;
     if (g.key) { spr(g.key, g.m, g.x, GROUND - g.z, g.face, { alpha: a, img: IMG[g.key + 'G'] }); continue; }
-    if (g.form === 'wolf') { drawWolf(g, a); continue; }
     const r = detRect(g, g.anim, g.ai), m = r.m;
-    ctx.save(); ctx.globalAlpha = a; ctx.translate(r.left + (g.face < 0 ? r.w : 0), r.top); if (g.face < 0) ctx.scale(-1, 1);
+    ctx.save(); ctx.globalAlpha = a;
+    if (g.rot) { const py = GROUND - g.z; ctx.translate(g.x, py); ctx.rotate(g.rot); ctx.translate(-g.x, -py); }
+    ctx.translate(r.left + (g.face < 0 ? r.w : 0), r.top); if (g.face < 0) ctx.scale(-1, 1);
     ctx.drawImage(IMG.detG, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]); ctx.restore();
   }
 }
@@ -313,8 +315,8 @@ function render() {
   drawGhosts();
   const p = G.p;
   if (p && G.mode !== 'menu') {
-    ctx.fillStyle = 'rgba(0,0,10,.4)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 1, (p.form === 'wolf' ? 22 : 12) * (1 - Math.min(0.5, p.z / 150)), 3, 0, 0, 7); ctx.fill();
-    if (p.form === 'wolf') drawWolf(p); else drawDet(p);
+    ctx.fillStyle = 'rgba(0,0,10,.4)'; ctx.beginPath(); ctx.ellipse(p.x, GROUND + 1, (p.form === 'ronin' ? 18 : 12) * (1 - Math.min(0.5, p.z / 150)), 3, 0, 0, 7); ctx.fill();
+    if (p.form === 'ronin') drawRonin(p); else drawDet(p);
   } else if (p) { drawDet(p); }
   drawHaz(true); drawProj(); drawParts(); drawRain(); drawNums(); drawBanner();
   ctx.restore();

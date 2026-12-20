@@ -90,20 +90,24 @@ def gif_frames(path):
     im = Image.open(path)
     return [f.convert('RGB') for f in ImageSequence.Iterator(im)], [f.info.get('duration', 100) for f in ImageSequence.Iterator(im)]
 
-def gif_char(specs, target_h, nearest=False, keyfn=None, anchor_from=None):
+def gif_char(specs, target_h, nearest=False, keyfn=None, anchor_from=None, fixed=None, rgba=False, th=110, flip=()):
     """specs: {anim: (path, [frame indices])}. Each gif: anchor from its frame 0 (feet)."""
     out = {}; cache = {}
     for anim, (path, idx) in specs.items():
         if path not in cache:
-            frs, _ = gif_frames(path)
-            keyed = [keyfn(f) for f in frs]
+            if rgba:
+                keyed = [f.convert('RGBA') for f in ImageSequence.Iterator(Image.open(path))]
+            else:
+                frs, _ = gif_frames(path)
+                keyed = [keyfn(f) for f in frs]
+            if path in flip: keyed = [k.transpose(Image.FLIP_LEFT_RIGHT) for k in keyed]
             f0 = np.array(keyed[0])[..., 3] > 100
             ys, xs = np.nonzero(f0)
             top, bot = ys.min(), ys.max()
             h = bot - top
             low = ys > bot - h * 0.12
             ax = float((xs[low].min() + xs[low].max()) / 2)
-            s = target_h / h
+            s = fixed if fixed else target_h / h
             cache[path] = (keyed, ax, bot, s)
         keyed, ax, bot, s = cache[path]
         fl = []
@@ -111,7 +115,7 @@ def gif_char(specs, target_h, nearest=False, keyfn=None, anchor_from=None):
             t, bb = tight(keyed[i])
             ox, oy = bb[0] - ax, bb[1] - bot - 1
             ti = scale_img(t, s, nearest)
-            if not nearest: ti = harden(ti)
+            if not nearest: ti = harden(ti, th)
             fl.append((ti, ox * s, oy * s))
         out[anim] = fl
     return out
@@ -135,6 +139,22 @@ def imp():
     p = U + '9a68703e-image.gif'
     return gif_char({'idle': (p, list(range(10)))}, 46, nearest=False, keyfn=lambda f: key_color(f, (4, 50, 71), 30))
 
+def ronin():
+    n = lambda k: U + k + '-image.gif'
+    A0 = np.array(Image.open(n('e78ae581')).convert('RGBA'))[..., 3] > 100
+    ys = np.nonzero(A0)[0]; sc = 104 / (ys.max() - ys.min())
+    return gif_char({
+        'idle': (n('e78ae581'), list(range(12))),
+        'seal': (n('8b37299c'), list(range(12))),
+        'enter': (n('4c75bb12'), list(range(23))),
+        'exit': (n('f96e2ae0'), list(range(4))),
+        'flip': (n('7574e212'), list(range(17))),
+        'over': (n('45789ce4'), list(range(23))),
+        'rise': (n('9e591be9'), list(range(17))),
+        'cutter': (n('09b99291'), list(range(28))),
+        'kick': (n('ab04265e'), list(range(11))),
+    }, 104, fixed=sc, rgba=True, th=70, flip=(n('7574e212'), n('ab04265e')))
+
 def b64(im):
     bio = io.BytesIO()
     if im.mode=='RGBA' and len(im.getcolors(1<<24) or [])>256:
@@ -143,12 +163,12 @@ def b64(im):
 
 if __name__ == '__main__':
     assets = {}
-    for name, fn in [('lion', lion), ('raven', raven), ('brawler', brawler), ('imp', imp)]:
+    for name, fn in [('ronin', ronin), ('lion', lion), ('raven', raven), ('brawler', brawler), ('imp', imp)]:
         fr = fn(); atlas, meta = pack(fr)
         atlas.save(S + f'assets/{name}.png')
         assets[name] = {'img': b64(atlas), 'meta': meta}
         print(name, atlas.size, {k: len(v) for k, v in meta.items()})
-    for k in ['det', 'wolf', 'boss']:
+    for k in ['det', 'boss']:
         assets[k] = b64(Image.open(S + f'assets/old_{k}.png'))
     assets['detMeta'] = json.load(open(S + 'assets/det_meta.json'))
     js = 'window.__ASSETS=' + json.dumps(assets, separators=(',', ':')) + ';'

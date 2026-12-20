@@ -133,7 +133,7 @@ function runAtk(b, dt) {
   if (b.ended && !b.hold && b.st === 'atk') { if (A.end) A.end(b); toIdleA(b, A.cd != null ? A.cd : b.def.cd(b)); }
 }
 function actorDamage(b, dmg, heavy, dir) {
-  b.hp -= dmg; b.flash = 0.12;
+  b.hp -= dmg; b.flash = 0.12; b.flinch = heavy ? 1 : 0.7; b.hdir = dir || 1;
   if (b.def.phase2 && b.phase === 1 && b.hp <= b.max / 2) b.pendingPhase = 1;
   b.poise += dmg * (heavy ? 1.5 : 1);
   if (b.hp <= 0) { b.hp = 0; killActor(b); return dmg; }
@@ -160,7 +160,7 @@ function killActor(b) {
 }
 function updateActor(b, dt) {
   const p = G.p, D = b.def;
-  b.t += dt; b.flash = Math.max(0, b.flash - dt); b.poise = Math.max(0, b.poise - dt * 6);
+  b.t += dt; b.flash = Math.max(0, b.flash - dt); b.flinch = Math.max(0, (b.flinch || 0) - dt * 4.5); b.poise = Math.max(0, b.poise - dt * 6);
   b.landed = 0;
   if (b.z > 0 || b.vz > 0) { b.vz -= 950 * dt; b.z += b.vz * dt; if (b.z <= 0) { b.z = 0; b.vz = 0; b.landed = 1; dust(b.x, 8); } }
   if (D.aura) D.aura(b);
@@ -202,14 +202,16 @@ function drawActor(b) {
   ctx.fillStyle = `rgba(0,0,10,${0.4 * b.alpha * b.fade})`; ctx.beginPath(); ctx.ellipse(b.x, GROUND + 1, sw, 4, 0, 0, 7); ctx.fill();
   if (D.under) D.under(b);
   const tele = b.st === 'atk' && b.atk.tele && b.atk.tele.includes(b.fi) ? (((G.t * 16) | 0) % 2 ? 0.42 : 0.12) : 0;
-  const sh = b.st === 'hurt' && b.t < 0.3 ? Math.sin(G.t * 70) * 2 : 0;
-  spr(b.key, m, b.x + sh, GROUND - b.z, b.face, { alpha: b.alpha * b.fade, white: Math.min(1, b.flash * 8), red: Math.max(tele, b.phase === 2 ? 0.08 + Math.sin(G.t * 5) * 0.05 : 0), rot: b.rot });
+  const hk = b.st === 'hurt' ? b.t : 9, henv = hk < 0.06 ? hk / 0.06 : Math.max(0, 1 - (hk - 0.06) / 0.45);
+  const fl = b.flinch || 0, sh = (hk < 0.12 ? Math.sin(G.t * 60) * 1.5 * (1 - hk / 0.12) : 0) + (b.hdir || 0) * fl * fl * 2;
+  const hrot = -b.face * (0.16 * henv * henv * (3 - 2 * henv) + 0.05 * fl * fl) * (b.def.tilt == null ? 1 : b.def.tilt);
+  spr(b.key, m, b.x + sh, GROUND - b.z, b.face, { alpha: b.alpha * b.fade, white: Math.min(1, b.flash * 8), red: Math.max(tele, b.phase === 2 ? 0.08 + Math.sin(G.t * 5) * 0.05 : 0), rot: (b.rot || 0) + (b.st === 'dying' ? 0 : hrot) });
   if (D.over) D.over(b);
 }
 
 /* --- Vance, the Hired Fist (the sunglasses brawler) --- */
 const VANCE = {
-  key: 'brawler', name: 'Vance, the Hired Fist', short: 'VANCE', hp: 380, bw: 10, bh: 60, col: 'steel', pal: 'fire', poise: 50, phase2: true,
+  key: 'brawler', name: 'Vance, the Hired Fist', short: 'VANCE', hp: 600, bw: 10, bh: 60, col: 'steel', pal: 'fire', poise: 60, phase2: true,
   speed: 72, near: [28, 58],
   anims: { idle: S('all', [0, 1, 2, 1], 170), walk: S('all', [14, 15], 150), hurt: S('all', [12], 500), death: S('all', [12], 99999) },
   cd: b => b.phase === 2 ? rnd(0.3, 0.6) : rnd(0.6, 1.1),
@@ -242,7 +244,7 @@ const VANCE = {
 
 /* --- Raven, the Exiled Blade (the dark swordsman) --- */
 const RAVEN = {
-  key: 'raven', name: 'Raven, the Exiled Blade', short: 'RAVEN', hp: 460, bw: 12, bh: 82, col: 'purple', pal: 'purple', poise: 55, phase2: true,
+  key: 'raven', name: 'Raven, the Exiled Blade', short: 'RAVEN', hp: 740, bw: 12, bh: 82, col: 'purple', pal: 'purple', poise: 65, phase2: true,
   speed: 92, near: [55, 105],
   anims: { idle: S('idle', [0, 1, 2, 3], 150), walk: S('run', [0, 1, 2, 3], 100), hurt: S('moves2', [7], 600), death: S('moves2', [7], 99999) },
   cd: b => b.phase === 2 ? rnd(0.35, 0.7) : rnd(0.7, 1.2),
@@ -307,7 +309,7 @@ const RAVEN = {
 /* --- Leonis, the Cinder King (the lion knight) --- */
 const LION_JUMP = [['jump', 0, 320], ['jump', 1, 99999], ['jump', 3, 460], ['idle', 0, 160]];
 const LEONIS = {
-  key: 'lion', name: 'Leonis, the Cinder King', short: 'LEONIS', hp: 860, bw: 20, bh: 100, col: 'fire', pal: 'fire', poise: 85, phase2: true,
+  key: 'lion', name: 'Leonis, the Cinder King', short: 'LEONIS', hp: 1350, bw: 20, bh: 100, col: 'fire', pal: 'fire', poise: 100, phase2: true,
   speed: 58, near: [70, 110],
   anims: { idle: S('idle', [0, 1, 2, 3], 180), walk: S('dash', [0, 1, 2, 3], 160), hurt: S('hurt', [0, 1, 2], [110, 170, 260]), death: S('death', [0, 1, 2], [380, 480, 99999]) },
   cd: b => b.phase === 2 ? rnd(0.45, 0.8) : rnd(0.8, 1.3),
@@ -375,7 +377,7 @@ const LEONIS = {
 
 /* ---------- the Wraith of the Blue Pyre (from the first demo, rebuilt on the new systems) ---------- */
 function newWraith() {
-  const b = { kind: 'wraith', x: W - 110, hov: 0, z: 0, face: -1, hp: 620, max: 620, phase: 1, st: 'intro', t: 0, cd: 2.0, flash: 0, alpha: 0, tilt: 0, nearT: 0, last: '', n: 0, fired: 0, glow: 0, bw: 26, h: 120, col: 'blue', solid: true, poise: 0 };
+  const b = { kind: 'wraith', x: W - 110, hov: 0, z: 0, face: -1, hp: 960, max: 960, phase: 1, st: 'intro', t: 0, cd: 2.0, flash: 0, alpha: 0, tilt: 0, nearT: 0, last: '', n: 0, fired: 0, glow: 0, bw: 26, h: 120, col: 'blue', solid: true, poise: 0 };
   b.box = () => { const top = bossTop(b); return { x0: b.x - 34, x1: b.x + 34, y0: top + 40, y1: GROUND }; };
   b.alive = () => b.st !== 'dying' && b.st !== 'intro' && b.alpha > 0.5;
   b.damage = (dmg) => {

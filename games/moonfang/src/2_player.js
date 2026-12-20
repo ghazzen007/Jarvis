@@ -15,18 +15,18 @@ const HUMAN = {
   fall: { f: [34], d: [999], loop: 1, m: 'head' },
   land: { f: [36], d: [90], m: 'head' },
   air: { f: [21, 22, 23, 24], d: [50, 100, 80, 80], m: 'head', hit: { 1: { dmg: 7, kb: 50 } } },
-  hurt: { f: [14], d: [280], m: 'head' },
-  dodge: { f: [34], d: [999], loop: 1, m: 'head' },
+  hurt: { f: [14, 33, 15, 36], d: [110, 100, 90, 70], m: 'head' },
+  dodge: { f: [18, 34, 35, 36], d: [45, 90, 80, 120], m: 'head' },
 };
 
 function newPlayer(keep) {
-  const p = { x: 90, z: 0, vz: 0, vx: 0, kb: 0, face: 1, hp: 100, max: 100, form: 'human', meter: 0, st: 'idle', anim: 'idle', ai: 0, at: 0, hits: {}, inv: 0, cd: 0, hcd: 0, dcd: 0, combo: 0, t: 0, airUsed: 0, ang: 0, flash: 0, sx: 1, sy: 1, dead: 0 };
+  const p = { x: 90, z: 0, vz: 0, vx: 0, kb: 0, face: 1, hp: 100, max: 100, form: 'human', meter: 0, st: 'idle', anim: 'idle', ai: 0, at: 0, hits: {}, inv: 0, cd: 0, hcd: 0, dcd: 0, combo: 0, t: 0, airUsed: 0, ang: 0, rot: 0, flash: 0, sx: 1, sy: 1, dead: 0, hurtT: 9 };
   if (keep) { p.hp = keep.hp; p.meter = keep.meter; }
   return p;
 }
 function setAnim(p, a) { p.anim = a; p.ai = 0; p.at = 0; p.hits = {}; }
 function stepAnim(p, dt) {
-  const A = HUMAN[p.anim]; p.at += dt * 1000;
+  const A = (p.form === 'ronin' ? RONIN : HUMAN)[p.anim]; p.at += dt * 1000;
   while (p.at >= A.d[p.ai]) {
     p.at -= A.d[p.ai]; p.ai++;
     if (p.ai >= A.f.length) { if (A.loop) p.ai = 0; else { p.ai = A.f.length - 1; return true; } }
@@ -54,9 +54,9 @@ const PAL = {
 const HITC = { blue: ['#ffffff', '#bfe6ff', '#4d9dff'], fire: ['#fff2b0', '#ffb23d', '#ff5a1a'], purple: ['#fff', '#e2c8ff', '#9a5cff'], steel: ['#fff', '#ffe9b0', '#ff9a6a'] };
 
 /* ---------- player ---------- */
-function pBox(p) { return p.form === 'wolf' ? { x0: p.x - 16, x1: p.x + 16, y0: GROUND - p.z - 108, y1: GROUND - p.z } : { x0: p.x - 9, x1: p.x + 9, y0: GROUND - p.z - 62, y1: GROUND - p.z }; }
+function pBox(p) { return p.form === 'ronin' ? { x0: p.x - 12, x1: p.x + 12, y0: GROUND - p.z - 100, y1: GROUND - p.z } : { x0: p.x - 9, x1: p.x + 9, y0: GROUND - p.z - 62, y1: GROUND - p.z }; }
 function overlap(a, b) { return a.x0 < b.x1 && a.x1 > b.x0 && a.y0 < b.y1 && a.y1 > b.y0; }
-const SPEED = { human: 104, wolf: 88 };
+const SPEED = { human: 104, ronin: 96 };
 function nearestFoe(p) {
   let best = null, bd = 1e9;
   for (const t of targets()) { const d = Math.abs(t.x - p.x); if (d < bd) { bd = d; best = t; } }
@@ -71,30 +71,38 @@ function startHumanAttack(p, step) {
 }
 function startDodge(p) {
   const d = dirInput(); const dir = d || -p.face; // no direction: back-step away from where you face
-  p.st = 'dodge'; p.t = 0; p.ddir = dir; p.inv = Math.max(p.inv, 0.32); p.dcd = 0.55; p.perfectOk = 1;
-  if (p.form === 'human') setAnim(p, 'dodge');
+  p.st = 'dodge'; p.t = 0; p.ddir = dir; p.inv = Math.max(p.inv, 0.32); p.dcd = 0.55; p.perfectOk = 1; p.gT = 0;
+  setAnim(p, 'dodge');
   snd('dodge'); dust(p.x, 6);
 }
+const DODGE_T = 0.28;
 function tickDodge(p, dt) {
-  p.t += dt;
-  const k = p.t / 0.26;
-  p.vx = p.ddir * (p.form === 'wolf' ? 300 : 340) * (1 - k * 0.7);
-  if (((p.t * 60) | 0) % 2 === 0) G.ghosts.push({ x: p.x, z: p.z, face: p.face, form: p.form, anim: p.anim, ai: p.ai, t: 0, ang: p.ang });
-  if (p.t > 0.26) { p.st = 'idle'; p.vx = 0; if (p.form === 'human') setAnim(p, 'idle'); }
+  p.t += dt; stepAnim(p, dt);
+  const k = Math.min(1, p.t / DODGE_T), e = 1 - k;
+  p.vx = p.ddir * (p.form === 'ronin' ? 330 : 350) * (0.15 + 0.85 * e * e); // fast burst that eases out
+  p.rot = p.ddir * 0.14 * Math.sin(Math.PI * Math.min(1, k * 1.2)) * (p.form === 'ronin' ? 0.5 : 1);
+  p.gT -= dt;
+  if (p.gT <= 0 && k < 0.8) {
+    p.gT = 0.03;
+    G.ghosts.push(p.form === 'ronin' ? { key: 'ronin', m: roninM(p), x: p.x, z: p.z, face: p.face, t: 0 } : { x: p.x, z: p.z, face: p.face, form: p.form, anim: p.anim, ai: p.ai, t: 0, rot: p.rot });
+  }
+  if (Math.random() < 0.5 * e) part(p.x - p.ddir * 6, GROUND - 1, -p.ddir * rnd(20, 60), rnd(-25, -5), 0.3, '#8a8aa8', 1, 40);
+  if (p.t > DODGE_T) { p.st = 'idle'; p.vx = 0; p.rot = 0; setAnim(p, 'idle'); dust(p.x, 3); }
 }
 function updatePlayer(p, dt) {
-  p.inv -= dt; p.cd -= dt; p.hcd -= dt; p.dcd -= dt; p.flash = Math.max(0, p.flash - dt * 6);
+  p.hurtT += dt; p.inv -= dt; p.cd -= dt; p.hcd -= dt; p.dcd -= dt; p.flash = Math.max(0, p.flash - dt * 6);
   for (const k in press) press[k] = Math.max(0, press[k] - dt);
   if (p.dead) { p.t += dt; p.ang = Math.min(1.45, p.t * 3.5); return; }
-  if (p.form === 'wolf' && p.st !== 'transform') {
-    p.meter -= dt * 100 / 16;
+  if (p.form === 'ronin' && p.st !== 'transform' && p.st !== 'revert') {
+    p.meter -= dt * 100 / 20;
     if (p.meter <= 0) { p.meter = 0; revert(p); }
   }
   const d = dirInput(), grounded = p.z <= 0;
-  if (press.d && p.dcd <= 0 && grounded && p.st !== 'transform' && p.st !== 'dodge' && !(p.st === 'special' && p.ai >= 3 && p.ai < 14)) { press.d = 0; startDodge(p); }
+  if (press.d && p.dcd <= 0 && grounded && p.st !== 'transform' && p.st !== 'revert' && p.st !== 'dodge' && !(p.st === 'special' && p.ai >= 3 && p.ai < 14)) { press.d = 0; startDodge(p); }
   if (p.st === 'dodge') tickDodge(p, dt);
-  else if (p.form === 'human') updateHuman(p, dt, d, grounded); else updateWolf(p, dt, d, grounded);
-  if (p.st !== 'transform') {
+  else if (p.form === 'human') updateHuman(p, dt, d, grounded); else updateRonin(p, dt, d, grounded);
+  if (p.st !== 'dodge' && p.st !== 'hurt') p.rot *= Math.pow(0.0005, dt);
+  if (p.st !== 'transform' && p.st !== 'revert') {
     p.x += (p.vx + p.kb) * dt; p.kb *= Math.pow(0.002, dt);
     if (p.z > 0 || p.vz > 0) { p.vz -= 950 * dt; p.z += p.vz * dt; if (p.z <= 0) { p.z = 0; p.vz = 0; land(p); } }
   }
@@ -102,7 +110,7 @@ function updatePlayer(p, dt) {
   // bodies push (not while dodging: you dash through)
   const b = G.boss;
   if (b && b.alpha > 0.5 && b.st !== 'dying' && p.st !== 'dodge' && p.z < 70 && (b.z || 0) < 40 && b.solid !== false) {
-    const minD = (p.form === 'wolf' ? 16 : 9) + (b.bw || 26), dx = p.x - b.x;
+    const minD = (p.form === 'ronin' ? 14 : 9) + (b.bw || 26), dx = p.x - b.x;
     if (Math.abs(dx) < minD) p.x = b.x + (dx >= 0 ? minD : -minD);
   }
   p.x = clamp(p.x, 16, W - 16);
@@ -112,16 +120,15 @@ function land(p) {
   if (p.form === 'human') {
     if (p.st === 'jump' || p.st === 'air') { p.st = 'land'; setAnim(p, 'land'); p.vx = 0; }
   } else {
-    if (p.st === 'plunge') {
-      shake(5); snd('boom'); burst(p.x + p.face * 10, GROUND - 4, 26, ['#bfe6ff', '#fff', '#7aa7ff'], 140, 0.6, 200, 2);
-      G.haz.push({ type: 'shock', x: p.x, t: 0 });
-      for (const t of targets()) if (Math.abs(t.x - p.x) < 80) hitTarget(t, 18, p.x + Math.sign(t.x - p.x) * 24, GROUND - 30, 1);
-      p.st = 'wland'; p.t = 0;
-    } else { p.st = 'idle'; }
+    if (p.st === 'dive') {
+      shake(6); snd('boom'); burst(p.x + p.face * 10, GROUND - 4, 26, ['#bfe6ff', '#fff', '#7aa7ff'], 140, 0.6, 200, 2);
+      G.haz.push({ type: 'shock', x: p.x, t: 0 }); G.stop = Math.max(G.stop, 0.06);
+      for (const t of targets()) if (Math.abs(t.x - p.x) < 85) hitTarget(t, 18, p.x + Math.sign(t.x - p.x) * 24, GROUND - 30, 1);
+      p.st = 'dland'; setAnim(p, 'dland');
+    } else if (p.st === 'rjump') { p.st = 'idle'; setAnim(p, 'idle'); }
     p.vx = 0;
   }
 }
-
 function updateHuman(p, dt, d, grounded) {
   const free = p.st === 'idle' || p.st === 'walk';
   if (free) {
@@ -164,7 +171,13 @@ function updateHuman(p, dt, d, grounded) {
     if (done) { p.st = 'idle'; setAnim(p, 'idle'); }
     return;
   }
-  if (p.st === 'hurt') { p.vx = 0; if (stepAnim(p, dt)) { p.st = 'idle'; setAnim(p, 'idle'); } return; }
+  if (p.st === 'hurt') {
+    p.vx = 0; p.t += dt;
+    const k = p.t, env = k < 0.05 ? k / 0.05 : Math.max(0, 1 - (k - 0.05) / 0.32);
+    p.rot = p.hdir * 0.22 * env * env * (3 - 2 * env);
+    if (stepAnim(p, dt)) { p.st = 'idle'; setAnim(p, 'idle'); p.rot = 0; }
+    return;
+  }
   if (p.st === 'transform') { tickTransform(p, dt); return; }
 }
 function setAnimIf(p, a) { if (p.anim !== a) setAnim(p, a); }
@@ -194,79 +207,119 @@ function doHits(p) {
   if (any && h.heavy) p.kb = -p.face * 30;
 }
 
-/* ---------- wolf ---------- */
+/* ---------- Moon Ronin form ---------- */
+function RA(k, f, d, o) { return Object.assign({ k, f, d: Array.isArray(d) ? d : f.map(() => d) }, o || {}); }
+const RONIN = {
+  idle: RA('idle', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 90, { loop: 1 }),
+  walk: RA('idle', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 55, { loop: 1 }),
+  enter: RA('enter', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22], 46),
+  exit: RA('exit', [0, 1, 2, 3], 110),
+  rise: RA('rise', [0, 2, 6, 8, 12, 14, 15, 16], [40, 45, 45, 45, 40, 45, 80, 110], { hit: { 5: { dmg: 9, reach: 96, top: 120 } }, mv: { 4: 120, 5: 90 } }),
+  kick: RA('kick', [1, 2, 3, 4, 5, 7, 9, 10], [40, 40, 50, 60, 60, 60, 60, 80], { hit: { 3: { dmg: 8, reach: 70, top: 90 } }, mv: { 2: 160, 3: 120 } }),
+  over: RA('over', [0, 4, 6, 8, 10, 12, 15, 18, 19, 20, 21, 22], [40, 40, 40, 40, 45, 45, 45, 50, 40, 50, 90, 130], { hit: { 9: { dmg: 16, reach: 112, top: 140, heavy: 1, fx: 'slash' } }, mv: { 9: 140 }, armor: 1 }),
+  cutter: RA('cutter', [0, 2, 4, 6, 8, 10, 12, 15, 17, 18, 19, 20, 21, 22, 24, 26, 27], [40, 40, 40, 40, 50, 60, 80, 50, 45, 50, 50, 55, 60, 70, 70, 80, 100], { hit: { 9: { dmg: 22, reach: 120, top: 110, heavy: 1, fx: 'wave' } }, mv: { 9: 320, 10: 220, 11: 120 }, armor: 1 }),
+  seal: RA('seal', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 60),
+  spin: RA('flip', [2, 3, 4, 5, 6, 7], 70, { loop: 1 }),
+  fall: RA('flip', [8], 999, { loop: 1 }),
+  dive: RA('flip', [9, 10], [60, 999], { loop: 0 }),
+  dland: RA('flip', [11, 12, 13, 14, 15, 16], [60, 70, 60, 60, 60, 80]),
+  dodge: RA('kick', [1, 2, 2], [60, 100, 200]),
+  hurt: RA('idle', [0], 999, { loop: 1 }),
+};
+function roninM(p, anim, ai) { const A = RONIN[anim || p.anim]; return FR('ronin', A.k, A.f[ai == null ? p.ai : ai]); }
+function setUI(form) {
+  const r = form === 'ronin';
+  $('pname').textContent = r ? 'Moon Ronin' : 'Detective'; $('bS').textContent = r ? 'CUTTER' : 'KICK'; $('bW').textContent = r ? 'SEAL' : 'MOON';
+}
 function startTransform(p) {
-  p.st = 'transform'; p.t = 0; p.vx = 0; p.inv = 1.4; p.z = 0; p.vz = 0;
-  G.slow = 0.15; snd('transform'); banner('MOONFANG', 'the curse awakens', 1.6);
+  p.st = 'transform'; p.t = 0; p.vx = 0; p.kb = 0; p.inv = 2.0; p.z = 0; p.vz = 0; p.rot = 0;
+  G.slow = 0.35; snd('transform'); banner('MOON RONIN', 'the blade answers the moon', 1.8);
 }
 function tickTransform(p, dt) {
   p.t += dt; G.moonFlare = Math.min(1, G.moonFlare + dt * 2);
-  for (let i = 0; i < 3; i++) { const a = Math.random() * 6.28, r = rnd(30, 60); part(p.x + Math.cos(a) * r, GROUND - 40 + Math.sin(a) * r, -Math.cos(a) * r * 2, -Math.sin(a) * r * 2, 0.45, Math.random() < .5 ? '#fff6cf' : '#bfe6ff', 1, 0, 1); }
-  if (p.form === 'human' && p.t > 0.6) {
-    p.form = 'wolf'; G.flash = 0.9; G.flashC = '#e8f1ff'; shake(6); snd('howl'); buzz(60);
-    burst(p.x, GROUND - 50, 60, ['#fff', '#fff6cf', '#bfe6ff', '#6fa0ff'], 180, 0.9, 60, 2);
-    $('pname').textContent = 'Wolf knight'; $('bS').textContent = 'WAVE'; $('bW').textContent = 'HOWL';
+  for (let i = 0; i < 2; i++) { const a = Math.random() * 6.28, r = rnd(30, 60); part(p.x + Math.cos(a) * r, GROUND - 50 + Math.sin(a) * r, -Math.cos(a) * r * 2, -Math.sin(a) * r * 2, 0.45, Math.random() < .5 ? '#fff6cf' : '#bfe6ff', 1, 0, 1); }
+  if (p.form === 'human') {
+    if (p.t > 0.5) {
+      p.form = 'ronin'; p.t = 0; setAnim(p, 'enter'); G.flash = 0.8; G.flashC = '#e8f1ff'; shake(6); snd('howl'); buzz(60);
+      burst(p.x, GROUND - 60, 60, ['#fff', '#fff6cf', '#bfe6ff', '#6fa0ff'], 180, 0.9, 60, 2);
+      G.haz.push({ type: 'ring', x: p.x, y: GROUND - 60, t: 0 }); setUI('ronin');
+    }
+    return;
   }
-  if (p.t > 1.1) { p.st = 'idle'; G.slow = 1; p.cd = 0; p.hcd = 0; p.sy = 1; }
+  if (p.ai === 14 && p.at < 20) snd('slash');
+  if (stepAnim(p, dt)) { p.st = 'idle'; setAnim(p, 'idle'); G.slow = 1; p.cd = 0; p.hcd = 0; }
 }
 function revert(p) {
-  p.form = 'human'; p.st = 'idle'; setAnim(p, 'idle'); p.ang = 0; p.sx = p.sy = 1; p.inv = 0.8;
-  burst(p.x, GROUND - 40, 40, ['#5b6488', '#8a93b8', '#c7cde6'], 90, 0.8, -30, 2);
-  $('pname').textContent = 'Detective'; $('bS').textContent = 'KICK'; $('bW').textContent = 'WOLF'; p.cd = 0.5;
-  G.moonFlare = 0;
+  p.st = 'revert'; p.t = 0; setAnim(p, 'exit'); p.vx = 0; p.inv = 0.8;
 }
-function updateWolf(p, dt, d, grounded) {
+function finishRevert(p) {
+  p.form = 'human'; p.st = 'idle'; setAnim(p, 'idle'); p.rot = 0; p.sx = p.sy = 1; p.inv = 0.8;
+  burst(p.x, GROUND - 40, 40, ['#5b6488', '#8a93b8', '#c7cde6'], 90, 0.8, -30, 2);
+  setUI('human'); p.cd = 0.5; G.moonFlare = 0; p.wt = 0.5;
+}
+function startRonin(p, anim) {
+  const d = dirInput(); if (d) p.face = d; else faceFoe(p);
+  p.st = 'ratk'; setAnim(p, anim); p.vx = 0; snd('swing');
+}
+function doHitsR(p) {
+  const A = RONIN[p.anim], h = A.hit && A.hit[p.ai];
+  if (!h || p.hits[p.ai]) return;
+  p.hits[p.ai] = 1; snd(h.heavy ? 'slash' : 'swing');
+  const box = { x0: Math.min(p.x - p.face * 10, p.x + p.face * h.reach), x1: Math.max(p.x - p.face * 10, p.x + p.face * h.reach), y0: GROUND - p.z - h.top, y1: GROUND - p.z + 4 };
+  let any = 0;
+  for (const t of targets()) if (overlap(box, t.box())) { any = 1; hitTarget(t, h.dmg, t.x - p.face * 12, GROUND - Math.min(70, t.h * 0.6) + rnd(-10, 10), h.heavy, p.face); }
+  if (h.fx === 'slash' || h.heavy) G.haz.push({ type: 'slash', x: p.x, z: p.z, face: p.face, t: 0, up: p.anim === 'rise' });
+  if (h.fx === 'wave') { G.proj.push({ type: 'moonwave', x: p.x + p.face * 30, y: GROUND - p.z - 50, vx: p.face * 340, vy: 0, dmg: 18, life: 2, hit: {} }); shake(4); }
+  if (any && h.heavy) p.kb = -p.face * 20;
+}
+function updateRonin(p, dt, d, grounded) {
   p.t += dt;
   const free = p.st === 'idle' || p.st === 'walk';
   if (p.st === 'transform') { tickTransform(p, dt); return; }
+  if (p.st === 'revert') { if (stepAnim(p, dt)) finishRevert(p); return; }
   if (free) {
-    p.ang = lerp(p.ang, d * 0.04, 0.2); p.sy = 1 + Math.sin(G.t * 3) * 0.012; p.sx = 1;
-    if (press.j && grounded) { press.j = 0; p.st = 'wjump'; p.vz = 320; p.z = 0.01; snd('jump'); dust(p.x, 8); return; }
-    if (press.a) { press.a = 0; startCleave(p, 0); return; }
-    if (press.s && p.cd <= 0) { press.s = 0; startCleave(p, 2); p.cd = 2.0; return; }
-    if (press.w && p.hcd <= 0) { press.w = 0; p.st = 'howl'; p.t = 0; p.hcd = 9; snd('howl'); return; }
-    p.vx = d * SPEED.wolf; if (d) p.face = d;
-    p.st = d ? 'walk' : 'idle';
+    if (press.j && grounded) { press.j = 0; p.st = 'rjump'; p.vz = 330; p.z = 0.01; setAnim(p, 'spin'); snd('jump'); dust(p.x, 8); p.vx = d * SPEED.ronin; return; }
+    if (press.a) { press.a = 0; p.combo = 0; startRonin(p, 'rise'); return; }
+    if (press.s && p.cd <= 0) { press.s = 0; startRonin(p, 'cutter'); p.cd = 2.2; return; }
+    if (press.w && p.hcd <= 0) { press.w = 0; p.st = 'seal'; setAnim(p, 'seal'); p.hcd = 9; p.didSeal = 0; snd('howl'); return; }
+    p.vx = d * SPEED.ronin;
+    if (d) { p.face = d; if (p.st !== 'walk') { p.st = 'walk'; setAnim(p, 'walk'); } if (Math.random() < 0.25) part(p.x - d * 8, GROUND - 1, -d * rnd(10, 40), rnd(-20, -5), 0.3, '#9aa6c8', 1, 30); }
+    else if (p.st !== 'idle') { p.st = 'idle'; setAnim(p, 'idle'); }
+    stepAnim(p, dt);
     return;
   }
-  if (p.st === 'wjump') {
-    p.vx = d * SPEED.wolf; if (d) p.face = d; p.ang = lerp(p.ang, -0.08 * Math.sign(p.vz), 0.2);
-    if (press.a) { press.a = 0; p.st = 'plunge'; p.vz = -520; p.ang = 0.25; snd('slash'); }
+  if (p.st === 'rjump') {
+    p.vx = d * SPEED.ronin; if (d) p.face = d;
+    setAnimIf(p, p.vz > -60 ? 'spin' : 'fall'); stepAnim(p, dt);
+    if (press.a) { press.a = 0; p.st = 'dive'; setAnim(p, 'dive'); p.vz = -560; p.vx = p.face * 60; snd('slash'); }
     return;
   }
-  if (p.st === 'plunge') { p.vx = 0; return; }
-  if (p.st === 'wland') { p.vx = 0; p.ang = lerp(p.ang, 0, 0.3); if (p.t > 0.25) p.st = 'idle'; return; }
-  if (p.st === 'cleave') {
-    const T = p.t;
-    const wind = 0.14, sw = 0.24, end = p.kind === 2 ? 0.6 : 0.46;
-    if (T < wind) { p.ang = lerp(0, -0.16, T / wind); p.vx = 0; }
-    else if (T < sw) { p.ang = lerp(-0.16, 0.24, (T - wind) / (sw - wind)); p.vx = p.face * 150; }
-    else { p.ang = lerp(0.24, 0, Math.min(1, (T - sw) / (end - sw))); p.vx = 0; }
-    if (T >= wind && !p.didHit) {
-      p.didHit = 1; snd('slash'); G.haz.push({ type: 'slash', x: p.x, z: p.z, face: p.face, t: 0, up: p.kind === 1 });
-      const box = { x0: Math.min(p.x, p.x + p.face * 92), x1: Math.max(p.x, p.x + p.face * 92), y0: GROUND - p.z - 125, y1: GROUND - p.z };
-      for (const t of targets()) if (overlap(box, t.box())) hitTarget(t, p.kind === 1 ? 15 : 13, t.x - p.face * 14, GROUND - Math.min(70, t.h * 0.6) + rnd(-10, 10), 1, p.face);
-      if (p.kind === 2) G.proj.push({ type: 'moonwave', x: p.x + p.face * 30, y: GROUND - p.z - 58, vx: p.face * 330, vy: 0, dmg: 18, life: 2, hit: {} });
-    }
-    if (press.a && T > sw + 0.04 && p.kind < 2) { press.a = 0; startCleave(p, p.kind ? 0 : 1); return; }
-    if (T > end) { p.st = 'idle'; }
+  if (p.st === 'dive') { stepAnim(p, dt); if (((p.t * 60) | 0) % 2 === 0) G.ghosts.push({ key: 'ronin', m: roninM(p), x: p.x, z: p.z, face: p.face, t: 0 }); return; }
+  if (p.st === 'dland') { p.vx = 0; if (stepAnim(p, dt)) { p.st = 'idle'; setAnim(p, 'idle'); } return; }
+  if (p.st === 'ratk') {
+    const A = RONIN[p.anim];
+    p.vx = (A.mv && A.mv[p.ai] || 0) * p.face;
+    if (A.armor && p.ai >= 4) p.inv = Math.max(p.inv, 0.04);
+    const done = stepAnim(p, dt); doHitsR(p);
+    const chain = { rise: 'kick', kick: 'over' }[p.anim];
+    if (press.a && chain && p.ai >= A.f.length - 3) { press.a = 0; startRonin(p, chain); return; }
+    if (press.s && p.cd <= 0 && p.anim !== 'cutter' && p.ai >= 3) { press.s = 0; startRonin(p, 'cutter'); p.cd = 2.2; return; }
+    if (done) { p.st = 'idle'; setAnim(p, 'idle'); }
     return;
   }
-  if (p.st === 'howl') {
-    p.vx = 0; p.ang = lerp(p.ang, -0.12, 0.3); p.sy = 1.05;
-    if (p.t > 0.15 && !p.didHowl) {
-      p.didHowl = 1; G.haz.push({ type: 'ring', x: p.x + p.face * 12, y: GROUND - 100, t: 0 }); shake(4);
-      p.hp = Math.min(p.max, p.hp + 14); num(p.x, GROUND - 120, '+14', '#9dffb0');
+  if (p.st === 'seal') {
+    p.vx = 0; const done = stepAnim(p, dt);
+    if (p.ai >= 3 && !p.didSeal) {
+      p.didSeal = 1; G.haz.push({ type: 'ring', x: p.x + p.face * 12, y: GROUND - 70, t: 0 }); shake(4); G.flash = 0.25; G.flashC = '#e8f1ff';
+      p.hp = Math.min(p.max, p.hp + 14); num(p.x, GROUND - 130, '+14', '#9dffb0');
       G.proj = G.proj.filter(o => o.type === 'moonwave' || Math.hypot(o.x - p.x, o.y - (GROUND - 60)) > 140);
       G.haz = G.haz.filter(h => !(h.type === 'drop' && Math.abs(h.x - p.x) < 140));
       for (const t of targets()) if (Math.abs(t.x - p.x) < 130) { hitTarget(t, 10, t.x, GROUND - 60, 1, p.face); if (t.interrupt) t.interrupt(); }
     }
-    if (p.t > 0.8) { p.st = 'idle'; p.didHowl = 0; p.sy = 1; }
+    if (done) { p.st = 'idle'; setAnim(p, 'idle'); }
+    return;
   }
-}
-function startCleave(p, kind) {
-  const d = dirInput(); if (d) p.face = d; else faceFoe(p);
-  p.st = 'cleave'; p.kind = kind; p.t = 0; p.didHit = 0;
+  if (p.st === 'hurt') { p.vx = 0; if (p.t > 0.22) { p.st = 'idle'; setAnim(p, 'idle'); } }
 }
 
 /* ---------- damage ---------- */
@@ -276,7 +329,7 @@ function addCombo(n) {
 function hitTarget(t, dmg, x, y, heavy, dir) {
   if (!t.alive()) return;
   const p = G.p;
-  if (p.form === 'wolf') dmg = Math.round(dmg * 1.15);
+  if (p.form === 'ronin') dmg = Math.round(dmg * 1.15);
   const crit = G.combo >= 10 && Math.random() < 0.18;
   if (crit) dmg = Math.round(dmg * 1.5);
   dmg = t.damage(dmg, heavy, dir || (t.x > p.x ? 1 : -1));
@@ -296,7 +349,7 @@ function hurtPlayer(dmg, fromX, src) {
     if (p.st === 'dodge' && p.perfectOk && p.t < 0.2) perfectDodge(p);
     return false;
   }
-  if (p.form === 'wolf') dmg = Math.round(dmg * 0.55);
+  if (p.form === 'ronin') dmg = Math.round(dmg * 0.55);
   p.hp -= dmg; G.hitsTaken++; p.flash = 1; shake(5); snd('hurt'); G.stop = 0.06; buzz(40);
   if (G.combo >= 5) num(p.x, GROUND - p.z - 100, 'combo lost', '#8f9cc8');
   G.combo = 0; G.comboT = 0;
@@ -304,9 +357,9 @@ function hurtPlayer(dmg, fromX, src) {
   burst(p.x, GROUND - p.z - 40, 10, ['#ff7a8a', '#fff', '#bfe6ff'], 90, 0.4, 150, 1);
   if (p.form === 'human') {
     p.meter = Math.min(100, p.meter + dmg * 0.9);
-    p.inv = 1.0; p.kb = (p.x >= fromX ? 1 : -1) * 170;
-    if (p.st !== 'transform') { p.st = 'hurt'; setAnim(p, 'hurt'); p.z = 0; p.vz = 0; }
-  } else { p.inv = 0.6; p.kb = (p.x >= fromX ? 1 : -1) * 60; }
+    p.inv = 1.0; p.hdir = p.x >= fromX ? 1 : -1; p.kb = p.hdir * 190; p.hurtT = 0;
+    if (p.st !== 'transform') { p.st = 'hurt'; p.t = 0; setAnim(p, 'hurt'); p.z = 0; p.vz = 0; dust(p.x, 4); }
+  } else { p.inv = 0.6; p.hdir = p.x >= fromX ? 1 : -1; p.kb = p.hdir * 60; p.hurtT = 0; p.rot = p.hdir * 0.08; }
   if (p.hp <= 0) { p.hp = 0; p.dead = 1; p.t = 0; G.slow = 0.35; snd('lose'); setTimeout(() => endChapter(false), 1600); }
   return true;
 }
