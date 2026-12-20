@@ -4,6 +4,7 @@ const ORIGIN = 120.9;             // detective's idle head x inside the source G
 const H = 270, GROUND = 238;
 let W = 480;
 const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+let RS = 2; const SP = v => Math.round(v * RS) / RS; // sub-pixel snap to the backing grid
 const $ = id => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -23,7 +24,7 @@ const FR = (key, anim, i) => AS[key].meta[anim][i];
 /* draw an atlas frame m = [sx,sy,w,h,ox,oy] anchored at (x, y=ground), source art faces right */
 function spr(key, m, x, y, face, o) {
   o = o || {};
-  const left = Math.round(face > 0 ? x + m[4] : x - m[4] - m[2]), top = Math.round(y + m[5]);
+  const left = SP(face > 0 ? x + m[4] : x - m[4] - m[2]), top = SP(y + m[5]);
   const a0 = o.alpha == null ? 1 : o.alpha;
   ctx.save(); ctx.globalAlpha = a0;
   if (o.rot) { ctx.translate(x, y); ctx.rotate(o.rot); ctx.translate(-x, -y); }
@@ -159,9 +160,9 @@ addEventListener('contextmenu', e => e.preventDefault());
 function layout() {
   const vw = innerWidth, vh = innerHeight, portrait = vh > vw;
   W = portrait ? 400 : Math.round(clamp(H * vw / vh, 400, 600));
-  if (cv.width !== W) { cv.width = W; G.bg = null; }
-  cv.height = H;
   const s = portrait ? vw / W : Math.min(vw / W, vh / H);
+  RS = s * (devicePixelRatio || 1) >= 1.9 ? 2 : 1; // sharper backing store on phones
+  if (cv.width !== W * RS || cv.height !== H * RS) { cv.width = W * RS; cv.height = H * RS; if (G.bgW !== W) G.bg = null; }
   cv.style.width = Math.floor(W * s) + 'px'; cv.style.height = Math.floor(H * s) + 'px';
   ctx.imageSmoothingEnabled = false;
   if (G.p) G.p.x = clamp(G.p.x, 16, W - 16);

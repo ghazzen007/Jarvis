@@ -1,6 +1,6 @@
 
 /* ---------- game state ---------- */
-const G = { mode: 'menu', stage: 0, t: 0, shake: 0, stop: 0, flash: 0, flashC: '#fff', parts: [], nums: [], proj: [], haz: [], mobs: [], ghosts: [], banner: null, slow: 1, bg: null, moonFlare: 0, time: 0, hitsTaken: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, run: null };
+const G = { zoom: 0, zf: null, kx: 0, mode: 'menu', stage: 0, t: 0, shake: 0, stop: 0, flash: 0, flashC: '#fff', parts: [], nums: [], proj: [], haz: [], mobs: [], ghosts: [], banner: null, slow: 1, bg: null, moonFlare: 0, time: 0, hitsTaken: 0, combo: 0, comboT: 0, maxCombo: 0, score: 0, run: null };
 let progress = 0;
 
 const HUMAN = {
@@ -20,7 +20,7 @@ const HUMAN = {
 };
 
 function newPlayer(keep) {
-  const p = { x: 90, z: 0, vz: 0, vx: 0, kb: 0, face: 1, hp: 100, max: 100, form: 'human', meter: 0, st: 'idle', anim: 'idle', ai: 0, at: 0, hits: {}, inv: 0, cd: 0, hcd: 0, dcd: 0, combo: 0, t: 0, airUsed: 0, ang: 0, rot: 0, flash: 0, sx: 1, sy: 1, dead: 0, hurtT: 9 };
+  const p = { x: 90, z: 0, vz: 0, vx: 0, kb: 0, face: 1, hp: 100, max: 100, form: 'human', meter: 0, st: 'idle', anim: 'idle', ai: 0, at: 0, hits: {}, inv: 0, cd: 0, hcd: 0, dcd: 0, combo: 0, t: 0, airUsed: 0, ang: 0, rot: 0, sq: 0, flash: 0, sx: 1, sy: 1, dead: 0, hurtT: 9 };
   if (keep) { p.hp = keep.hp; p.meter = keep.meter; }
   return p;
 }
@@ -44,6 +44,9 @@ function spray(x, y, dir, n, colors, sp = 160) { // 90 degree arc away from hit
 }
 function num(x, y, v, c = '#fff', big) { G.nums.push({ x: clamp(x, 34, W - 34), y, v, t: 0, c, big }); }
 function shake(v) { G.shake = Math.max(G.shake, v); }
+function punch(z, x, y) { G.zoom = Math.max(G.zoom, z); G.zf = { x, y }; }
+/* sword trail: angles in facing-right space (0 = forward, +PI/2 = down). sy squashes the arc into an ellipse */
+function trail(p, o) { G.haz.push(Object.assign({ type: 'trail', x: p.x, z: p.z, face: p.face, t: 0, dur: 0.26, r: 60, w: 16, ox: 6, oy: -58, sy: 1, a0: -2, a1: 1, hot: '#ffffff', cold: '#5aa8ff' }, o)); }
 function banner(text, sub, dur = 2.2, col) { G.banner = { text, sub, t: 0, dur, col }; }
 function dust(x, n) { for (let i = 0; i < n; i++) part(x + rnd(-8, 8), GROUND - 1, rnd(-40, 40), rnd(-30, -5), rnd(0.2, 0.45), '#8a8aa8', 1, 40); }
 const PAL = {
@@ -90,11 +93,11 @@ function tickDodge(p, dt) {
   if (p.t > DODGE_T) { p.st = 'idle'; p.vx = 0; p.rot = 0; setAnim(p, 'idle'); dust(p.x, 3); }
 }
 function updatePlayer(p, dt) {
-  p.hurtT += dt; p.inv -= dt; p.cd -= dt; p.hcd -= dt; p.dcd -= dt; p.flash = Math.max(0, p.flash - dt * 6);
+  p.hurtT += dt; p.sq = Math.max(0, p.sq - dt * 7); p.inv -= dt; p.cd -= dt; p.hcd -= dt; p.dcd -= dt; p.flash = Math.max(0, p.flash - dt * 6);
   for (const k in press) press[k] = Math.max(0, press[k] - dt);
   if (p.dead) { p.t += dt; p.ang = Math.min(1.45, p.t * 3.5); return; }
   if (p.form === 'ronin' && p.st !== 'transform' && p.st !== 'revert') {
-    p.meter -= dt * 100 / 20;
+    p.meter -= dt * 100 / 40; // ~40 s, hits extend it
     if (p.meter <= 0) { p.meter = 0; revert(p); }
   }
   const d = dirInput(), grounded = p.z <= 0;
@@ -116,7 +119,7 @@ function updatePlayer(p, dt) {
   p.x = clamp(p.x, 16, W - 16);
 }
 function land(p) {
-  dust(p.x, 6);
+  dust(p.x, 6); p.sq = 1; G.haz.push({ type: 'dring', x: p.x, t: 0, w: p.form === 'ronin' ? 30 : 20 });
   if (p.form === 'human') {
     if (p.st === 'jump' || p.st === 'air') { p.st = 'land'; setAnim(p, 'land'); p.vx = 0; }
   } else {
@@ -136,7 +139,7 @@ function updateHuman(p, dt, d, grounded) {
     if (press.a) { press.a = 0; startHumanAttack(p, 0); return; }
     if (press.s && p.cd <= 0) { press.s = 0; const dd = dirInput(); if (dd) p.face = dd; else faceFoe(p); p.st = 'special'; setAnim(p, 'kick'); p.cd = 3.6; p.vx = 0; snd('jump'); return; }
     if (press.w && p.meter >= 100) { press.w = 0; startTransform(p); return; }
-    p.vx = d * SPEED.human;
+    p.vx += (d * SPEED.human - p.vx) * Math.min(1, dt * 16);
     if (d) { p.face = d; if (p.st !== 'walk') { p.st = 'walk'; setAnim(p, 'walk'); } }
     else { if (p.st !== 'idle') { p.st = 'idle'; setAnim(p, 'idle'); } }
     const pa = p.ai; stepAnim(p, dt); if (p.anim === 'walk' && pa !== p.ai && p.ai % 2 === 1) snd('step');
@@ -188,12 +191,15 @@ function detRect(p, anim, ai) {
   let left, bottom = GROUND - p.z;
   if (A.m === 'abs') { left = p.face > 0 ? p.x + (m[6] - ORIGIN) : p.x - (m[6] + m[2] - ORIGIN); bottom -= m[5]; }
   else left = p.face > 0 ? p.x - m[4] : p.x - (m[2] - m[4]);
-  return { left: Math.round(left), top: Math.round(bottom - m[3]), w: m[2], h: m[3], f, m };
+  return { left: SP(left), top: SP(bottom - m[3]), w: m[2], h: m[3], f, m };
 }
 function doHits(p) {
   const A = HUMAN[p.anim], h = A.hit && A.hit[p.ai];
   if (!h || p.hits[p.ai]) return;
   p.hits[p.ai] = 1;
+  if (p.anim === 'kick') trail(p, { a0: p.ai % 2 ? -2.6 : 2.6, a1: p.ai % 2 ? 0.6 : -0.6, r: 34, w: 9, oy: -36 + (p.z ? 0 : 0), ox: 8, dur: 0.18, cold: '#4fd0c8' });
+  else if (p.anim === 'cross') trail(p, { a0: -0.9, a1: 0.25, r: 30, w: 7, oy: -44, ox: 4, dur: 0.15, cold: '#4fd0c8', sy: 0.6 });
+  else if (p.anim === 'air') trail(p, { a0: -1.8, a1: 1.0, r: 34, w: 9, oy: -38, ox: 6, dur: 0.18, cold: '#4fd0c8' });
   const r = detRect(p);
   const front = p.face > 0 ? r.left + r.w + 4 : r.left - 4;
   const box = { x0: Math.min(p.x, front), x1: Math.max(p.x, front), y0: r.top, y1: r.top + r.h + 6 };
@@ -242,7 +248,7 @@ function tickTransform(p, dt) {
     if (p.t > 0.5) {
       p.form = 'ronin'; p.t = 0; setAnim(p, 'enter'); G.flash = 0.8; G.flashC = '#e8f1ff'; shake(6); snd('howl'); buzz(60);
       burst(p.x, GROUND - 60, 60, ['#fff', '#fff6cf', '#bfe6ff', '#6fa0ff'], 180, 0.9, 60, 2);
-      G.haz.push({ type: 'ring', x: p.x, y: GROUND - 60, t: 0 }); setUI('ronin');
+      G.haz.push({ type: 'ring', x: p.x, y: GROUND - 60, t: 0 }, { type: 'beam', x: p.x, t: 0 }, { type: 'dring', x: p.x, t: 0, w: 60 }); setUI('ronin'); punch(0.06, p.x, GROUND - 60);
     }
     return;
   }
@@ -268,12 +274,21 @@ function doHitsR(p) {
   const box = { x0: Math.min(p.x - p.face * 10, p.x + p.face * h.reach), x1: Math.max(p.x - p.face * 10, p.x + p.face * h.reach), y0: GROUND - p.z - h.top, y1: GROUND - p.z + 4 };
   let any = 0;
   for (const t of targets()) if (overlap(box, t.box())) { any = 1; hitTarget(t, h.dmg, t.x - p.face * 12, GROUND - Math.min(70, t.h * 0.6) + rnd(-10, 10), h.heavy, p.face); }
-  if (h.fx === 'slash' || h.heavy) G.haz.push({ type: 'slash', x: p.x, z: p.z, face: p.face, t: 0, up: p.anim === 'rise' });
+  const TR = {
+    rise: { a0: 2.4, a1: -1.05, r: 62, w: 18, oy: -58 },
+    kick: { a0: 1.3, a1: -0.5, r: 44, w: 12, oy: -52, ox: 10, dur: 0.2 },
+    over: { a0: -2.4, a1: 1.0, r: 78, w: 24, oy: -66, dur: 0.32 },
+    cutter: { a0: -2.8, a1: 0.5, r: 128, w: 22, oy: -38, ox: 26, sy: 0.32, dur: 0.34 },
+  }[p.anim];
+  if (TR) trail(p, TR);
+  if (h.heavy) { punch(0.045, p.x + p.face * 40, GROUND - 60); G.haz.push({ type: 'glow', x: p.x + p.face * 40, y: GROUND - p.z - 55, t: 0, r: 90, c: '200,225,255' }); }
+  if (p.anim === 'cutter') for (let i = 0; i < 10; i++) part(p.x + p.face * rnd(0, 120), GROUND - rnd(10, 80), p.face * rnd(200, 420), 0, rnd(0.12, 0.25), '#e8f4ff', 1, 0, 1);
   if (h.fx === 'wave') { G.proj.push({ type: 'moonwave', x: p.x + p.face * 30, y: GROUND - p.z - 50, vx: p.face * 340, vy: 0, dmg: 18, life: 2, hit: {} }); shake(4); }
   if (any && h.heavy) p.kb = -p.face * 20;
 }
 function updateRonin(p, dt, d, grounded) {
   p.t += dt;
+  if (Math.random() < dt * 22) part(p.x + rnd(-16, 16), GROUND - p.z - rnd(10, 90), rnd(-6, 6), rnd(-40, -15), rnd(0.5, 1.1), Math.random() < 0.6 ? '#cfe6ff' : '#fff6cf', 1, -10, 1);
   const free = p.st === 'idle' || p.st === 'walk';
   if (p.st === 'transform') { tickTransform(p, dt); return; }
   if (p.st === 'revert') { if (stepAnim(p, dt)) finishRevert(p); return; }
@@ -282,7 +297,7 @@ function updateRonin(p, dt, d, grounded) {
     if (press.a) { press.a = 0; p.combo = 0; startRonin(p, 'rise'); return; }
     if (press.s && p.cd <= 0) { press.s = 0; startRonin(p, 'cutter'); p.cd = 2.2; return; }
     if (press.w && p.hcd <= 0) { press.w = 0; p.st = 'seal'; setAnim(p, 'seal'); p.hcd = 9; p.didSeal = 0; snd('howl'); return; }
-    p.vx = d * SPEED.ronin;
+    p.vx += (d * SPEED.ronin - p.vx) * Math.min(1, dt * 12);
     if (d) { p.face = d; if (p.st !== 'walk') { p.st = 'walk'; setAnim(p, 'walk'); } if (Math.random() < 0.25) part(p.x - d * 8, GROUND - 1, -d * rnd(10, 40), rnd(-20, -5), 0.3, '#9aa6c8', 1, 30); }
     else if (p.st !== 'idle') { p.st = 'idle'; setAnim(p, 'idle'); }
     stepAnim(p, dt);
@@ -338,7 +353,11 @@ function hitTarget(t, dmg, x, y, heavy, dir) {
   snd(heavy ? 'heavy' : 'hit');
   const col = HITC[t.col] || HITC.blue, sd = dir || (t.x > p.x ? 1 : -1);
   spray(x, y, sd, heavy ? 12 : 7, col, heavy ? 220 : 160);
-  G.haz.push({ type: 'spark', x, y, t: 0, big: heavy || crit, c: col[1] });
+  const rays = []; for (let i = 0, n = heavy || crit ? 9 : 5; i < n; i++) rays.push([(sd > 0 ? 0 : Math.PI) + rnd(-1.4, 1.4), rnd(0.6, 1.2)]);
+  G.haz.push({ type: 'spark', x, y, t: 0, big: heavy || crit, c: col[1], c2: col[2], rays });
+  G.kx = sd * (heavy ? 3 : 1.5); buzz(heavy ? 24 : 9);
+  if (heavy || crit) punch(0.03, x, y);
+  if (p.form === 'ronin' && p.st !== 'revert') p.meter = Math.min(100, p.meter + (heavy ? 2.5 : 1.2));
   num(x + rnd(-6, 6), y - 10, crit ? dmg + '!' : dmg, crit ? '#ffcf5a' : heavy ? '#fff6cf' : '#ffffff', crit);
   addCombo(1); G.score += dmg * (1 + Math.min(G.combo, 50) / 10);
   if (p.form === 'human') p.meter = Math.min(100, p.meter + dmg * 1.5);
@@ -367,6 +386,6 @@ function perfectDodge(p) {
   p.perfectOk = 0; p.inv = Math.max(p.inv, 0.5);
   G.slow = 0.25; snd('perfect'); G.flash = 0.25; G.flashC = '#bfe6ff';
   num(p.x, GROUND - p.z - 90, 'PERFECT', '#bfe6ff', 1);
-  if (p.form === 'human') p.meter = Math.min(100, p.meter + 18);
+  p.meter = Math.min(100, p.meter + (p.form === 'human' ? 18 : 8));
   p.cd = Math.min(p.cd, 0); addCombo(2); G.score += 150;
 }

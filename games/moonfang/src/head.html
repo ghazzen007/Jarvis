@@ -7,6 +7,11 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <title>Moonfang: Curse of the Cinder King</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="claude:search" content="Moonfang is a pixel-art 2D boss-rush brawler for phones. Play a sharp-suited detective who punches, flying-kicks, dodges and transforms into the Moon Ronin, a white-armored swordsman. Five chapters: ember imps in a graveyard, Vance the hired fist, Raven the exiled blade, the Wraith of the Blue Pyre and Leonis the Cinder King, a fire-breathing lion knight.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -64,6 +69,7 @@ h1{font:700 clamp(40px,10vw,78px)/1 "Pixelify Sans",sans-serif;margin:0;color:va
 .sub1{font:600 clamp(14px,3.4vw,19px) "Pixelify Sans",sans-serif;color:var(--fire);letter-spacing:.12em;margin-top:4px;text-shadow:0 0 12px rgba(255,120,40,.5)}
 h2{font:700 clamp(30px,7.5vw,50px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6px}
 .tag{color:var(--ice);margin:10px 0 16px;font-size:16px}
+.go.sm{font-size:14px;padding:8px 16px;min-height:40px}
 .go{font:700 19px "Pixelify Sans",sans-serif;color:#0a0d1e;background:var(--moon);border:0;border-radius:12px;padding:12px 26px;min-height:48px;box-shadow:0 4px 0 #8f8a73,0 0 24px rgba(255,246,207,.35);cursor:pointer;margin:4px}
 .go:active{transform:translateY(3px);box-shadow:0 1px 0 #8f8a73}
 .go:focus-visible,.sb:focus-visible,.ch:focus-visible{outline:3px solid var(--blue);outline-offset:3px}
@@ -93,7 +99,7 @@ h2{font:700 clamp(30px,7.5vw,50px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6p
     <div class="bar"><b id="phpb"></b><i id="php"></i></div>
     <div class="moonbar" id="mbar"><i id="pmeter"></i></div>
   </div>
-  <div id="mid"><div><button class="sb" id="bPause" aria-label="Pause">II</button><button class="sb" id="bMute" aria-label="Sound">♪</button></div><div id="stg"></div></div>
+  <div id="mid"><div><button class="sb" id="bPause" aria-label="Pause">II</button><button class="sb" id="bMute" aria-label="Sound">♪</button><button class="sb" id="bFull" aria-label="Fullscreen">⛶</button></div><div id="stg"></div></div>
   <div id="bossbox">
     <div class="who" id="bname">Boss</div>
     <div class="bar"><b id="bhpb"></b><i id="bhp"></i><u></u></div>
@@ -118,6 +124,7 @@ h2{font:700 clamp(30px,7.5vw,50px)/1.05 "Pixelify Sans",sans-serif;margin:0 0 6p
     <div class="sub1">CURSE OF THE CINDER KING</div>
     <p class="tag">A detective cursed by the moon. Five nights. One king of fire.</p>
     <div><button class="go" id="bNew">New hunt</button><button class="go ghost" id="bCont">Continue</button></div>
+    <div><button class="go ghost sm" id="bFull2">Play fullscreen</button></div>
     <div class="chs" id="chs"></div>
     <div class="how">
       <div><b>HIT</b> punch combo, tap 3×</div>

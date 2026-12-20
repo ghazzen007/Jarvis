@@ -133,6 +133,22 @@ $('bResume').addEventListener('click', togglePause);
 $('bQuit').addEventListener('click', () => { G.mode = 'play'; startChapter(G.stage, null); });
 $('bPause').addEventListener('click', togglePause);
 $('bMute').addEventListener('click', () => { audio(); muted = !muted; if (master) master.gain.value = muted ? 0 : 0.8; $('bMute').style.opacity = muted ? 0.45 : 1; });
+/* fullscreen + landscape lock (phones); hidden where the browser or frame does not allow it */
+function goFull() {
+  audio();
+  const el = document.documentElement, rq = el.requestFullscreen || el.webkitRequestFullscreen;
+  if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  if (!rq) return;
+  Promise.resolve(rq.call(el, { navigationUI: 'hide' })).then(() => { try { screen.orientation.lock('landscape').catch(() => {}); } catch (e) {} setTimeout(layout, 300); }).catch(() => {});
+}
+for (const id of ['bFull', 'bFull2']) {
+  const b = $(id); if (!(document.fullscreenEnabled || document.webkitFullscreenEnabled)) b.style.display = 'none';
+  b.addEventListener('click', goFull);
+}
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('bFull2').style.display = 'none';
+/* offline play when served as an installed web app */
+if ('serviceWorker' in navigator && location.protocol === 'https:' && /\/moonfang\/?/.test(location.pathname)) navigator.serviceWorker.register('sw.js').catch(() => {});
+document.addEventListener('fullscreenchange', () => setTimeout(layout, 200));
 document.addEventListener('visibilitychange', () => { if (document.hidden && G.mode === 'play') togglePause(); });
 
 /* ---------- loop ---------- */
@@ -145,7 +161,7 @@ function frame(now) {
 }
 function step(dt) {
   G.t += dt;
-  G.shake = Math.max(0, G.shake - dt * 25); G.flash = Math.max(0, G.flash - dt * 2.5);
+  G.shake = Math.max(0, G.shake - dt * 22); G.zoom = Math.max(0, G.zoom - dt * 0.3); G.kx *= Math.pow(0.0005, dt); G.flash = Math.max(0, G.flash - dt * 2.5);
   if (G.banner) { G.banner.t += dt; if (G.banner.t > G.banner.dur) G.banner = null; }
   for (const q of G.parts) { q.life -= dt; q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt; }
   G.parts = G.parts.filter(q => q.life > 0);

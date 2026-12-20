@@ -40,6 +40,10 @@ function updateHaz(dt) {
     else if (h.type === 'shock') { h.dead = h.t > 0.35; }
     else if (h.type === 'spark') { h.dead = h.t > (h.big ? 0.2 : 0.13); }
     else if (h.type === 'boomfx') { h.dead = h.t > 0.35; }
+    else if (h.type === 'trail') { h.dead = h.t > h.dur; }
+    else if (h.type === 'glow') { h.dead = h.t > 0.28; }
+    else if (h.type === 'beam') { h.dead = h.t > 1.3; }
+    else if (h.type === 'dring') { h.dead = h.t > 0.4; }
   }
   G.haz = G.haz.filter(h => !h.dead);
   for (const o of G.proj) {
@@ -79,7 +83,7 @@ function flame(x, y, w, h, t, pal) {
 }
 function drawHaz(front) {
   for (const h of G.haz) {
-    const isFront = h.type === 'spark' || h.type === 'boomfx' || h.type === 'slash' || h.type === 'arc' || h.type === 'ring';
+    const isFront = h.type === 'spark' || h.type === 'boomfx' || h.type === 'slash' || h.type === 'arc' || h.type === 'ring' || h.type === 'trail' || h.type === 'glow';
     if (isFront !== front) continue;
     if (h.type === 'pillar') {
       if (h.t < 0) continue;
@@ -119,6 +123,22 @@ function drawHaz(front) {
         spr('raven', m, h.x, GROUND, h.dir, { alpha: 0.85 });
         spr('raven', m, h.x, GROUND, h.dir, { alpha: 0.6, img: IMG.ravenG });
       }
+    } else if (h.type === 'trail') {
+      drawTrail(h);
+    } else if (h.type === 'glow') {
+      const k = h.t / 0.28, g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, h.r);
+      g.addColorStop(0, `rgba(${h.c},${0.2 * (1 - k)})`); g.addColorStop(1, `rgba(${h.c},0)`);
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(h.x - h.r, h.y - h.r, h.r * 2, h.r * 2); ctx.globalCompositeOperation = 'source-over';
+    } else if (h.type === 'beam') {
+      const k = h.t / 1.3, a = k < 0.12 ? k / 0.12 : 1 - (k - 0.12) / 0.88, w = 26 + 30 * (1 - a);
+      const g = ctx.createLinearGradient(h.x - w, 0, h.x + w, 0);
+      g.addColorStop(0, 'rgba(190,225,255,0)'); g.addColorStop(0.5, `rgba(235,245,255,${0.55 * a})`); g.addColorStop(1, 'rgba(190,225,255,0)');
+      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.fillRect(h.x - w, 0, w * 2, GROUND);
+      ctx.fillStyle = `rgba(255,255,255,${0.5 * a})`; ctx.fillRect(h.x - 2, 0, 4, GROUND); ctx.globalCompositeOperation = 'source-over';
+    } else if (h.type === 'dring') {
+      const k = h.t / 0.4, e = 1 - (1 - k) * (1 - k);
+      ctx.strokeStyle = `rgba(200,210,235,${0.45 * (1 - k)})`; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.ellipse(h.x, GROUND, 6 + h.w * e, 2 + 3 * e, 0, 0, 7); ctx.stroke(); ctx.lineWidth = 1;
     } else if (h.type === 'slash') {
       const k = h.t / 0.22, cx = h.x + h.face * 10, cy = GROUND - h.z - 62;
       ctx.save(); ctx.translate(cx, cy); ctx.scale(h.face, h.up ? -1 : 1);
@@ -144,13 +164,25 @@ function drawHaz(front) {
     } else if (h.type === 'shock') {
       const k = h.t / 0.35; ctx.fillStyle = `rgba(220,235,255,${0.8 * (1 - k)})`;
       ctx.fillRect(h.x - 10 - k * 80, GROUND - 3, 20 + k * 160, 3);
-    } else if (h.type === 'spark') { // pixel impact star, 2-4 frames
-      const k = h.t / (h.big ? 0.2 : 0.13), r = (h.big ? 16 : 10) * (0.5 + k);
-      ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff'; ctx.globalAlpha = 1 - k;
-      ctx.fillRect(Math.round(h.x - r), Math.round(h.y) - 1, Math.round(r * 2), 2); ctx.fillRect(Math.round(h.x) - 1, Math.round(h.y - r * 0.7), 2, Math.round(r * 1.4));
-      ctx.fillStyle = h.c; for (const [dx, dy] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) ctx.fillRect(Math.round(h.x + dx * r * 0.5) - 1, Math.round(h.y + dy * r * 0.5) - 1, 3, 3);
-      if (k < 0.4) { ctx.fillStyle = '#fff'; circ(ctx, h.x, h.y, h.big ? 6 : 4); }
-      ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    } else if (h.type === 'spark') { // impact star: hot core, rays, glow
+      const D = h.big ? 0.22 : 0.15, k = Math.min(1, h.t / D), e = 1 - (1 - k) * (1 - k), R = h.big ? 30 : 18;
+      ctx.globalCompositeOperation = 'lighter';
+      const g = ctx.createRadialGradient(h.x, h.y, 0, h.x, h.y, R * 1.6);
+      g.addColorStop(0, `rgba(255,255,255,${0.28 * (1 - k)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g; ctx.fillRect(h.x - R * 1.6, h.y - R * 1.6, R * 3.2, R * 3.2);
+      ctx.lineCap = 'round';
+      for (const [an, l] of h.rays || []) {
+        const r0 = R * (0.2 + 0.7 * e) * l, r1 = R * (0.5 + 0.9 * e) * l, c = Math.cos(an), sn = Math.sin(an);
+        ctx.strokeStyle = h.c; ctx.globalAlpha = 1 - k; ctx.lineWidth = h.big ? 2.5 : 1.8;
+        ctx.beginPath(); ctx.moveTo(h.x + c * r0, h.y + sn * r0); ctx.lineTo(h.x + c * r1, h.y + sn * r1); ctx.stroke();
+        ctx.strokeStyle = '#fff'; ctx.lineWidth = 1; ctx.stroke();
+      }
+      ctx.globalAlpha = 1 - k; ctx.fillStyle = '#fff';
+      const cr = (h.big ? 9 : 6) * (1 - k * 0.7);
+      ctx.beginPath(); ctx.moveTo(h.x - cr * 2.2, h.y); ctx.lineTo(h.x, h.y - cr * 0.5); ctx.lineTo(h.x + cr * 2.2, h.y); ctx.lineTo(h.x, h.y + cr * 0.5); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(h.x, h.y - cr * 1.6); ctx.lineTo(h.x + cr * 0.45, h.y); ctx.lineTo(h.x, h.y + cr * 1.6); ctx.lineTo(h.x - cr * 0.45, h.y); ctx.fill();
+      if (h.big) { ctx.strokeStyle = h.c2 || h.c; ctx.lineWidth = 2 * (1 - k); ctx.beginPath(); ctx.arc(h.x, h.y, R * (0.3 + e), 0, 7); ctx.stroke(); }
+      ctx.lineWidth = 1; ctx.lineCap = 'butt'; ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
     } else if (h.type === 'boomfx') {
       const k = h.t / 0.35;
       ctx.globalCompositeOperation = 'lighter';
@@ -161,25 +193,51 @@ function drawHaz(front) {
     }
   }
 }
+const easeOut = k => 1 - Math.pow(1 - k, 3);
+function hexRGB(h) { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function drawTrail(h) {
+  const k = h.t / h.dur, head = easeOut(Math.min(1, k / 0.42)), tail = easeOut(Math.max(0, (k - 0.12) / 0.75));
+  const fade = k < 0.55 ? 1 : 1 - (k - 0.55) / 0.45; if (head <= tail) return;
+  const A = a => h.a0 + (h.a1 - h.a0) * a, hot = hexRGB(h.hot), cold = hexRGB(h.cold), N = 16;
+  ctx.save(); ctx.translate(h.x + h.face * h.ox, GROUND - h.z + h.oy); ctx.scale(h.face, h.sy); ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < N; i++) {
+    const u0 = i / N, u1 = (i + 1.25) / N, a0 = A(tail + (head - tail) * u0), a1 = A(tail + (head - tail) * Math.min(1, u1));
+    const w = h.w * (0.25 + 0.75 * u0), c = cold.map((v, j) => Math.round(v + (hot[j] - v) * u0 * u0));
+    ctx.fillStyle = `rgba(${c[0]},${c[1]},${c[2]},${fade * (0.15 + 0.75 * u0)})`;
+    const ccw = h.a1 < h.a0;
+    ctx.beginPath(); ctx.arc(0, 0, h.r, a0, a1, ccw); ctx.arc(0, 0, h.r - w, a1, a0, !ccw); ctx.closePath(); ctx.fill();
+  }
+  ctx.strokeStyle = `rgba(255,255,255,${fade})`; ctx.lineWidth = 1.5 / Math.max(0.5, h.sy);
+  ctx.beginPath(); ctx.arc(0, 0, h.r, A(tail + (head - tail) * 0.45), A(head), h.a1 < h.a0); ctx.stroke();
+  ctx.restore(); ctx.globalCompositeOperation = 'source-over'; ctx.lineWidth = 1;
+}
+function drawMoonwave(o, a) {
+  ctx.save(); ctx.translate(o.x, o.y); ctx.scale(Math.sign(o.vx), 1); ctx.globalAlpha = a;
+  const g = ctx.createRadialGradient(-10, 0, 4, -10, 0, 46); g.addColorStop(0, 'rgba(200,225,255,.45)'); g.addColorStop(1, 'rgba(200,225,255,0)');
+  ctx.fillStyle = g; ctx.fillRect(-56, -46, 92, 92);
+  ctx.fillStyle = 'rgba(120,180,255,.55)'; ctx.beginPath(); ctx.arc(-18, 0, 38, -1.25, 1.25); ctx.arc(-30, 0, 33, 1.2, -1.2, true); ctx.fill();
+  ctx.fillStyle = 'rgba(255,246,207,.9)'; ctx.beginPath(); ctx.arc(-14, 0, 35, -1.15, 1.15); ctx.arc(-22, 0, 32, 1.1, -1.1, true); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(-14, 0, 35, -0.9, 0.9); ctx.arc(-17, 0, 34, 0.88, -0.88, true); ctx.fill();
+  ctx.restore(); ctx.globalAlpha = 1;
+}
 function drawProj() {
   ctx.globalCompositeOperation = 'lighter';
   for (const o of G.proj) {
-    if (o.type === 'bolt') { ctx.fillStyle = 'rgba(61,139,255,.6)'; circ(ctx, o.x, o.y, 7); ctx.fillStyle = '#8fd0ff'; circ(ctx, o.x, o.y, 4.5); ctx.fillStyle = '#fff'; circ(ctx, o.x, o.y, 2); }
-    else if (o.type === 'ember') { ctx.fillStyle = 'rgba(255,90,30,.6)'; circ(ctx, o.x, o.y, 6); ctx.fillStyle = '#ffb23d'; circ(ctx, o.x, o.y, 4); ctx.fillStyle = '#fff2b0'; circ(ctx, o.x, o.y, 2); }
+    if (o.type === 'bolt') { glowAt(o.x, o.y, 16, '77,157,255', 0.35); ctx.fillStyle = 'rgba(61,139,255,.6)'; circ(ctx, o.x, o.y, 7); ctx.fillStyle = '#8fd0ff'; circ(ctx, o.x, o.y, 4.5); ctx.fillStyle = '#fff'; circ(ctx, o.x, o.y, 2); }
+    else if (o.type === 'ember') { glowAt(o.x, o.y, 16, '255,120,40', 0.35); ctx.fillStyle = 'rgba(255,90,30,.6)'; circ(ctx, o.x, o.y, 6); ctx.fillStyle = '#ffb23d'; circ(ctx, o.x, o.y, 4); ctx.fillStyle = '#fff2b0'; circ(ctx, o.x, o.y, 2); }
     else if (o.type === 'moonwave') {
-      ctx.save(); ctx.translate(o.x, o.y); ctx.scale(Math.sign(o.vx), 1);
-      ctx.fillStyle = 'rgba(255,246,207,.85)'; ctx.beginPath(); ctx.arc(-14, 0, 34, -1.2, 1.2); ctx.arc(-24, 0, 30, 1.15, -1.15, true); ctx.fill();
-      ctx.fillStyle = 'rgba(150,200,255,.6)'; ctx.beginPath(); ctx.arc(-18, 0, 30, -1.1, 1.1); ctx.arc(-28, 0, 27, 1.05, -1.05, true); ctx.fill();
-      ctx.restore();
+      for (let i = 3; i >= 1; i--) drawMoonwave({ x: o.x - o.vx * 0.025 * i, y: o.y, vx: o.vx }, 0.22 / i);
+      drawMoonwave(o, 1);
     }
   }
   ctx.globalCompositeOperation = 'source-over';
 }
+function glowAt(x, y, r, c, a) { const g = ctx.createRadialGradient(x, y, 0, x, y, r); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
 function drawParts() {
   for (const q of G.parts) {
     const a = q.life / q.max; ctx.globalAlpha = Math.min(1, a * 1.5);
     if (q.add) ctx.globalCompositeOperation = 'lighter';
-    ctx.fillStyle = q.color; ctx.fillRect(Math.round(q.x), Math.round(q.y), q.size, q.size);
+    ctx.fillStyle = q.color; ctx.fillRect(SP(q.x), SP(q.y), q.size, q.size);
     ctx.globalCompositeOperation = 'source-over';
   }
   ctx.globalAlpha = 1;
@@ -189,8 +247,8 @@ function drawNums() {
   for (const n of G.nums) {
     const a = 1 - n.t / 0.9; ctx.globalAlpha = Math.max(0, a);
     ctx.font = n.big ? '700 15px "Pixelify Sans", monospace' : '600 12px "Pixelify Sans", monospace';
-    const pop = n.big && n.t < 0.1 ? 1.3 : 1;
-    const y = Math.round(n.y - n.t * 30);
+    const pop = n.t < 0.12 ? 1 + (n.big ? 0.6 : 0.35) * (1 - n.t / 0.12) : 1;
+    const y = SP(n.y - 26 * easeOut(Math.min(1, n.t / 0.6)));
     ctx.save(); ctx.translate(n.x, y); ctx.scale(pop, pop);
     ctx.fillStyle = '#000'; ctx.fillText(n.v, 1, 1); ctx.fillStyle = n.c; ctx.fillText(n.v, 0, 0);
     ctx.restore();
@@ -252,6 +310,7 @@ function drawDet(p) {
   if (p.dead) { ctx.translate(p.x, GROUND); ctx.rotate(-p.face * p.ang); ctx.translate(-p.x, -GROUND); ctx.globalAlpha = Math.max(0.3, 1 - p.t * 0.3); }
   else if (p.rot) { const py = GROUND - p.z; ctx.translate(p.x, py); ctx.rotate(p.rot); ctx.translate(-p.x, -py); }
   if (blink) ctx.globalAlpha = 0.55;
+  if (p.sq > 0 && !p.dead) { const py = GROUND - p.z, q = p.sq * p.sq; ctx.translate(p.x, py); ctx.scale(1 + 0.12 * q, 1 - 0.14 * q); ctx.translate(-p.x, -py); }
   ctx.translate(r.left + (p.face < 0 ? r.w : 0), r.top); if (p.face < 0) ctx.scale(-1, 1);
   const m = r.m;
   ctx.drawImage(IMG.det, m[0], m[1], m[2], m[3], 0, 0, m[2], m[3]);
@@ -275,7 +334,7 @@ function drawRonin(p) {
   if (p.st === 'transform') white = Math.max(0, 1 - p.t / 0.45);
   if (p.st === 'revert') white = Math.min(1, p.t / 0.44);
   if (p.st === 'dodge') white = 0.15;
-  spr('ronin', m, p.x, y, p.face, { alpha, rot, white, red: p.flash * 0.45 });
+  spr('ronin', m, p.x, y, p.face, { alpha, rot, white, red: white > 0.5 ? 0 : p.flash * 0.28 });
 }
 function drawGhosts() {
   for (const g of G.ghosts) {
@@ -291,11 +350,17 @@ function drawGhosts() {
 
 /* ---------- render ---------- */
 function render() {
-  if (!G.bg) G.bg = makeBG();
+  ctx.setTransform(RS, 0, 0, RS, 0, 0); ctx.imageSmoothingEnabled = false;
+  if (!G.bg) { G.bg = makeBG(); G.bgW = W; }
   ctx.fillStyle = '#07080f'; ctx.fillRect(0, 0, W, H);
   ctx.save();
-  if (G.shake > 0.3) ctx.translate(Math.round(rnd(-G.shake, G.shake)), Math.round(rnd(-G.shake, G.shake)));
-  const par = G.p ? Math.round(-(G.p.x - W / 2) * 0.04) : 0;
+  { // smooth, decaying camera shake + directional kick + zoom punch
+    const t = G.t, s = G.shake;
+    const sx = s > 0.05 ? (Math.sin(t * 61) + Math.sin(t * 37.3 + 2) * 0.7) / 1.7 * s : 0, sy = s > 0.05 ? (Math.sin(t * 53.1 + 1) + Math.sin(t * 29.7) * 0.7) / 1.7 * s * 0.8 : 0;
+    ctx.translate(SP(sx + G.kx), SP(sy));
+    if (G.zoom > 0.001 && G.zf) { const f = G.zf; ctx.translate(f.x, f.y); ctx.scale(1 + G.zoom, 1 + G.zoom); ctx.translate(-f.x, -f.y); }
+  }
+  const par = G.p ? SP(-(G.p.x - W / 2) * 0.04) : 0;
   ctx.drawImage(G.bg, -20 + par, 0);
   for (const [lx, ly, c] of lights()) {
     const f = 0.22 + Math.sin(G.t * 9 + lx) * 0.04 + Math.random() * 0.03;
