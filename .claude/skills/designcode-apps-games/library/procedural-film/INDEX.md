@@ -1,0 +1,11 @@
+# procedural-film (9)
+
+- [animate-chrome-wordmarks](animate-chrome-wordmarks/SKILL.md): Animate a retro liquid-chrome logo or game trailer end card with shaders. Use when a supplied transparent wordmark should grow from beads of metal, resolve into its exact lettering and hold for a readable finish.
+- [animate-human-and-robot-hands](animate-human-and-robot-hands/SKILL.md): Rig and repair believable first-person human, gloved and mechanical hand performances. Use for grip contact, thumb opposition, excess finger length and wrist-to-cuff continuity.
+- [block-first-person-camera-motion](block-first-person-camera-motion/SKILL.md): Animate a first-person Three.js camera for motivated head turns, tabletop push-ins and precise landings. Use when the virtual camera drifts, floats or loses the action.
+- [design-motion-for-shot-transitions](design-motion-for-shot-transitions/SKILL.md): Design motion graphics and shot transitions driven by a prop, reflection, silhouette or gesture. Use for match cuts, directional blur and chromatic aberration in an edited film.
+- [design-spatial-ar-readouts](design-spatial-ar-readouts/SKILL.md): Design augmented-reality typography, measurement brackets, reticles and status shapes for moving first-person footage. Use when a label needs to track a real object and remain legible.
+- [direct-procedural-short-films](direct-procedural-short-films/SKILL.md): Plan and edit a code-rendered 3D short around character intent, visual motifs, shot order and sound. Use when individually convincing shots need to tell one story.
+- [light-photorealistic-threejs-sets](light-photorealistic-threejs-sets/SKILL.md): Bring a Three.js film set toward photographic realism through scale, geometry, material wear, grounding and lighting. Use when props or background surfaces look synthetic in the final camera.
+- [project-surface-dot-grids](project-surface-dot-grids/SKILL.md): Create perspective-correct dotted scans on windows, walls and floors in Three.js or tracked footage. Use for an AR reveal that stays attached to the environment during camera motion.
+- [render-eyewear-and-lens-distortion](render-eyewear-and-lens-distortion/SKILL.md): Build and animate first-person spectacles, refractive glass and peripheral vision effects. Use when putting on glasses should visibly change the view through the lenses.
